@@ -442,7 +442,7 @@ export class ConversationsGateway {
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
-      name: conversation[0].name,
+      name: conversation[0].name ?? null,
       createdBy: conversation[0].createdBy
     };
 
@@ -474,8 +474,6 @@ export class ConversationsGateway {
       participants,
       payloadd,
     );
-
-    SocketService.emitToSocket(SocketEvents.LOG_MESSAGE, participants, payload);
   }
 
   @SubscribeMessage('renameConversation')
