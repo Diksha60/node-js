@@ -439,7 +439,9 @@ export class ConversationsGateway {
       messageType: lastMessage[0].messageType,
       new: false,
       userId: currentUser,
-      participants: participants,
+      participants: participants
+        .map((participantDetail) => participantDetail.userDetail[0].userId)
+        .filter((item) => item !== currentUser),
       name: conversation[0].name,
       createdBy: conversation[0].createdBy
     };
@@ -497,12 +499,37 @@ export class ConversationsGateway {
     const currentUser = SocketStore.getUserFromSocket(client.id);
     if (!currentUser) throw new WsException('Initiate socket connection');
 
+    const conversation = await ConversationsService.findWhere(
+      { _id: conversationId }
+    )
+
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
         conversationId,
       );
 
     if (!participants) throw new WsException('Invalid conversation');
+    const lastMessage = await MessageService.getLastMessage(conversationId);
+
+    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+      await MessageService.changeMessageStatus(conversationId, currentUser);
+
+      const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+        conversationId: conversationId,
+        group: conversation[0].participants.length > 2 ? true : false,
+        messageId: lastMessage?._id as string,
+        messageStatus: MessageStatus.SEEN,
+        seenBy: [...lastMessage?.seenBy, currentUser],
+      };
+
+      SocketService.emitToFilteredSocket(
+        SocketEvents.STATUS_UPDATE,
+        participants,
+        currentUser,
+        payload,
+      );
+
+    }
 
     const renamedConversationInfo =
       await ConversationsService.renameConversation(
