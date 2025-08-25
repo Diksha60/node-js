@@ -5,7 +5,10 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import { TenantServiceFactory } from './tenant-database.service';
+import {
+  ServiceInstances,
+  TenantServiceFactory,
+} from './tenant-database.service';
 import { Socket } from 'socket.io';
 
 @Injectable()

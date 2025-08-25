@@ -17,22 +17,22 @@ import { ApiQuery } from '@nestjs/swagger';
 
 @Controller('conversations')
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) { }
+  constructor(private readonly conversationsService: ConversationsService) {}
 
-  @Post()
-  async create(@Body() body: unknown): Promise<{ message: string; data: any }> {
-    const data = createConversationValidator.safeParse(body);
-
-    if (!data.success) {
-      throw new BadRequestException(data.error.format());
-    }
-
-    const conversation = await this.conversationsService.save(data.data);
-    return {
-      message: 'Chat created successfully',
-      data: conversation,
-    };
-  }
+  // @Post()
+  // async create(@Body() body: unknown): Promise<{ message: string; data: any }> {
+  //   const data = createConversationValidator.safeParse(body);
+  //
+  //   if (!data.success) {
+  //     throw new BadRequestException(data.error.format());
+  //   }
+  //
+  //   const conversation = await this.conversationsService.save(data.data);
+  //   return {
+  //     message: 'Chat created successfully',
+  //     data: conversation,
+  //   };
+  // }
 
   @Get(':id')
   @ApiQuery({

@@ -12,8 +12,8 @@ export class ZodValidationPipe implements PipeTransform {
       const parsedValue = this.schema.parse(value);
       return parsedValue;
     } catch (err) {
-      const messages = err?.issues[0]?.message || err;
-      throw this.exceptionFactory(messages);
+      // const messages = err?.issues[0]?.message || err;
+      throw this.exceptionFactory(err);
     }
   }
 }

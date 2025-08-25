@@ -7,7 +7,11 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Types } from 'mongoose';
+import { User } from 'src/users/entities/user.entity';
 
+export type ConversationParticipantWithUser = ConversationParticipant & {
+  userDetail: User[];
+};
 @Injectable()
 export class ConversationParticipantService extends BaseService<ConversationParticipantDocument> {
   constructor(
@@ -17,7 +21,7 @@ export class ConversationParticipantService extends BaseService<ConversationPart
     super(ConversationParticipantModel);
   }
 
-  async getParticipantsExcludingSelf(conversationId, userId) {
+  async getParticipantsExcludingSelf(conversationId: string, userId: string) {
     const participants = await this.getRepository().aggregate([
       {
         $match: {
@@ -42,24 +46,26 @@ export class ConversationParticipantService extends BaseService<ConversationPart
     return participants;
   }
 
-  async getParticipantsUserDetails(conversationId) {
-    const participants = await this.getRepository().aggregate([
-      {
-        $match: {
-          conversation: new Types.ObjectId(conversationId),
+  async getParticipantsUserDetails(
+    conversationId: string,
+  ): Promise<ConversationParticipantWithUser[]> {
+    return await this.getRepository().aggregate<ConversationParticipantWithUser>(
+      [
+        {
+          $match: {
+            conversation: new Types.ObjectId(conversationId),
+          },
         },
-      },
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'user',
-          foreignField: '_id',
-          as: 'userDetail',
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'user',
+            foreignField: '_id',
+            as: 'userDetail',
+          },
         },
-      },
-    ]);
-
-    return participants;
+      ],
+    );
   }
 
   async getPastConversation(allParticipants) {

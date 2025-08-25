@@ -33,6 +33,8 @@ import {
   SocketPayloads,
 } from 'src/common/constants/socket-events';
 import { TenantDatabaseInterceptor } from 'src/tenant-database/tenant-database.interceptor';
+import { User, UserDocument } from 'src/users/entities/user.entity';
+import { ServiceInstances } from 'src/tenant-database/tenant-database.service';
 
 @UseFilters(new SocketExceptionFilter())
 @WebSocketGateway({
@@ -62,7 +64,7 @@ export class ConversationsGateway {
       ConversationsService,
       UsersService,
       SocketService,
-    } = client.data.tenantServices;
+    } = client.data.tenantServices as ServiceInstances;
 
     const currentUser = SocketStore.getUserFromSocket(client.id);
     if (!currentUser) throw new WsException('Initiate socket connection');
@@ -118,13 +120,13 @@ export class ConversationsGateway {
       ),
     );
 
-    const newUserInfo: any[] = [];
+    const newUserInfo: UserDocument[] = [];
     if (allParticipants.length !== usersInfo.length) {
       const addNewUsers = await UsersService.addNewUsers(
         allParticipants,
         usersInfo,
       );
-      newUserInfo.push(...(addNewUsers as any[]));
+      newUserInfo.push(...addNewUsers);
     }
 
     const allNewParticipants = [...newUserInfo, ...newParticipantsUserInfo];
@@ -169,7 +171,7 @@ export class ConversationsGateway {
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: logMsg.createdAt,
+      createdAt: logMsg.createdAt as unknown as string,
       group: conversation.participants.length > 2 ? true : false,
       message: logMsg.content,
       messageType: MessageTypes.LOG,
@@ -237,7 +239,7 @@ export class ConversationsGateway {
       SocketStore,
       ConversationsService,
       SocketService,
-    } = client.data.tenantServices;
+    } = client.data.tenantServices as ServiceInstances;
 
     const currentUser = SocketStore.getUserFromSocket(client.id);
     if (!currentUser) throw new WsException('Initiate socket connection');
@@ -287,10 +289,10 @@ export class ConversationsGateway {
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage[0].createdAt,
+      createdAt: lastMessage.createdAt as unknown as string,
       group: participants.length > 2 ? true : false,
-      message: lastMessage[0].content,
-      messageType: lastMessage[0].messageType,
+      message: lastMessage.content,
+      messageType: lastMessage.messageType,
       new: false,
       userId: currentUser,
       name: conversationLeftInfo.conversation?.name ?? null,
@@ -347,7 +349,7 @@ export class ConversationsGateway {
       SocketStore,
       ConversationsService,
       SocketService,
-    } = client.data.tenantServices;
+    } = client.data.tenantServices as ServiceInstances;
 
     const { participantId, conversationId } = data;
 
@@ -397,10 +399,10 @@ export class ConversationsGateway {
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage[0].createdAt,
+      createdAt: lastMessage.createdAt as unknown as string,
       group: participants.length > 2 ? true : false,
-      message: lastMessage[0].content,
-      messageType: lastMessage[0].messageType,
+      message: lastMessage.content,
+      messageType: lastMessage.messageType,
       new: false,
       userId: currentUser,
       participants: participants
@@ -455,7 +457,7 @@ export class ConversationsGateway {
       SocketStore,
       ConversationsService,
       SocketService,
-    } = client.data.tenantServices;
+    } = client.data.tenantServices as ServiceInstances;
 
     const { name, conversationId } = data;
 
@@ -515,7 +517,7 @@ export class ConversationsGateway {
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: renamedConversationInfo.message?.createdAt,
+      createdAt: renamedConversationInfo.message?.createdAt as unknown as string,
       group: participants.length > 2 ? true : false,
       message: renamedConversationInfo.message?.content,
       messageType: renamedConversationInfo.message?.messageType,

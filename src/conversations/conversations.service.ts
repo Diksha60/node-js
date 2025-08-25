@@ -21,7 +21,18 @@ import {
   MessageTypes,
 } from 'src/messages/entities/message.entity';
 import { WsException } from '@nestjs/websockets';
+import { User } from 'src/users/entities/user.entity';
 
+export interface ObjectId {
+  _id: Types.ObjectId;
+  id: string;
+}
+export type ConversationWithCreatedBy = Omit<
+  Conversation & ObjectId,
+  'createdBy'
+> & {
+  createdBy: User & ObjectId;
+};
 @Injectable()
 export class ConversationsService extends BaseService<ChatDocument> {
   constructor(
@@ -286,6 +297,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     if (conversation.conversationType !== ConversationType.GROUP)
       throw new WsException('User cannot leave peer to peer conversation');
+
     //TODO: soft delete
     await this.conversationPService.delete(convParticipant[0]._id);
     await this.getRepository().updateOne(
@@ -343,7 +355,8 @@ export class ConversationsService extends BaseService<ChatDocument> {
         ...conversation,
         ...(nonAdminUser ? { createdBy: nonAdminUser[0].user } : {}),
       },
-      message: 'Conversation left successfully.',
+      message: leaveLog,
+      // message: 'Conversation left successfully.',
     };
   }
 
@@ -377,7 +390,9 @@ export class ConversationsService extends BaseService<ChatDocument> {
       throw new WsException('No user with such userId found');
     }
 
-    if (!conversation.createdBy._id.equals(adminUserId?._id as string)) {
+    if (
+      !conversation.createdBy._id.equals(adminUserId?._id as unknown as string)
+    ) {
       throw new WsException('Only admin can remove participants');
     }
 
@@ -429,9 +444,11 @@ export class ConversationsService extends BaseService<ChatDocument> {
       message: 'Participant removed successfully.',
     };
   }
-  async getWithCreatedBy(conversationId: string) {
+  async getWithCreatedBy(
+    conversationId: string,
+  ): Promise<ConversationWithCreatedBy> {
     return (
-      await this.getRepository().aggregate([
+      await this.getRepository().aggregate<ConversationWithCreatedBy>([
         {
           $match: {
             _id: new Types.ObjectId(conversationId),
@@ -446,6 +463,11 @@ export class ConversationsService extends BaseService<ChatDocument> {
           },
         },
         { $unwind: '$createdBy' },
+        {
+          $addFields: {
+            id: { $toString: '$_id' },
+          },
+        },
       ])
     )[0];
   }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Socket } from 'socket.io';
 import { SocketStore } from 'src/common/socket/socket.store';
+import { SocketEvents, SocketPayloads } from '../constants/socket-events';
 
 interface UserDetail {
   userId: string;
@@ -13,30 +14,30 @@ interface Participant {
 export class SocketService {
   constructor(private readonly socketStore: SocketStore) {}
 
-  emitToFilteredSocket(
-    eventName: string,
+  emitToFilteredSocket<T extends SocketEvents>(
+    eventName: T,
     participants: Participant[],
     userId: string,
-    message: Record<string, any>,
+    message: SocketPayloads[T],
   ) {
     const filteredParticipants = this.filterSelf(participants, userId);
     return this.emitToSocket(eventName, filteredParticipants, message);
   }
   // remove pachi use this
-  emitToSocket(
-    eventName: string,
+  emitToSocket<T extends SocketEvents>(
+    eventName: T,
     participants: Participant[],
-    message: Record<string, any>,
+    message: SocketPayloads[T],
   ) {
     const sockets = this.getSockets(participants);
     this.emitToUsers(eventName, sockets, message);
     return sockets.length;
   }
 
-  private emitToUsers(
-    eventName: string,
+  private emitToUsers<T extends SocketEvents>(
+    eventName: T,
     sockets: Socket[],
-    sendMessage: Record<string, any>,
+    sendMessage: SocketPayloads[T],
   ) {
     sockets.forEach((socket) => {
       if (socket) socket.emit(eventName, sendMessage);
