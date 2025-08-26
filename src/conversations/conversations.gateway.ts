@@ -485,7 +485,7 @@ export class ConversationsGateway {
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
-        group: conversation[0].participants.length > 2 ? true : false,
+        group: conversation.participants.length > 2 ? true : false,
         messageId: lastMessage._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
         seenBy: [...lastMessage.seenBy, currentUser],
