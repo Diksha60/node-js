@@ -152,7 +152,11 @@ export class ConversationsGateway {
       seenBy: [currentUser]
     });
 
+    const lastMessage = await MessageService.getLastMessage(conversationId);
+
     await MessageService.seenMessage(conversationId, currentUser)
+
+    await MessageService.changeMessageStatus(conversationId, currentUser)
 
     await ConversationsService.update(conversationId, {
       $addToSet: {
@@ -187,124 +191,36 @@ export class ConversationsGateway {
       await ConversationParticipantService.getParticipantsUserDetails(
         conversationId,
       );
-    SocketService.emitToSocket(
+    const emittedSockets = SocketService.emitToSocket(
       SocketEvents.LOG_MESSAGE,
       participantsToEmit,
       payload,
     );
 
-    /* const partDetails = await Promise.all(
-      allParticipants.map((x) => {
-        return UsersService.getRepository().findOne({
-          userId: x,
-        });
-      }),
+    if (emittedSockets <= 0) return
+
+    const changed = await MessageService.getRepository().updateMany(
+      {
+        _id: lastMessage[0]._id,
+        messageStatus: { $ne: MessageStatus.SEEN }
+      },
+      {
+        $set: { messageStatus: MessageStatus.DELIVERED }
+      }
     );
 
-    // Get participants of conversation
-    const participants =
-      await ConversationParticipantService.getParticipantsExcludingSelf(
-        conversationId,
-        participantIds,
-      );
+    const payloadd: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+      conversationId: conversationId,
+      group: participants.length > 2 ? true : false,
+      messageStatus: MessageStatus.DELIVERED,
+    };
 
-    if (!participants || participants.length === 0)
-      throw new WsException('Invalid conversation');
+    SocketService.emitToSocket(
+      SocketEvents.STATUS_UPDATE,
+      participants,
+      payloadd,
+    );
 
-    console.log('conversation.conversationType', conversation.conversationType);
-    // if group adding the new participant
-    if (conversation.conversationType === 'group') {
-      for (const participantDetails of partDetails) {
-        console.log('participantDetails', participantDetails);
-        if (!participantDetails) continue; // skip invalid user
-
-        const participantPartOfConv =
-          await ConversationParticipantService.findWhere({
-            conversation: new Types.ObjectId(conversationId),
-            user: participantDetails._id,
-          });
-
-        if (participantPartOfConv.length !== 0) continue; // skip if already part
-
-        const newParticipant = await ConversationParticipantService.save({
-          conversation: new Types.ObjectId(conversationId),
-          user: participantDetails._id,
-        });
-
-        await ConversationsService.getRepository().updateOne(
-          { _id: conversationId },
-          { $addToSet: { participants: newParticipant._id } },
-        );
-
-        const logMsg = await MessageService.save({
-          conversation: new Types.ObjectId(conversationId),
-          sender: currentUserDetails._id,
-          content: `{${currentUser}} added {${participantDetails.userId}} to the conversation`,
-          messageType: MessageTypes.LOG,
-          messageStatus: MessageStatus.DELIVERED,
-        });
-      }
-    } else {
-      // creating a new conversation if personal msg
-      const newConversation = await ConversationsService.getRepository().create(
-        {
-          createdBy: currentUserDetails._id,
-          conversationType: 'group',
-        },
-      );
-
-      if (!newConversation) {
-        return {
-          event: SocketEvents.WARNING,
-          message:
-            'something went wrong while creating the conversation' as SocketPayloads[SocketEvents.WARNING]['message'],
-        };
-      }
-
-      // map old participants
-      const oldParticipants = participants.map((p) => ({
-        _id: new Types.ObjectId(),
-        conversation: new Types.ObjectId(String(newConversation._id)),
-        user: p.user,
-      }));
-
-      // loop through all valid participants and add if not already included
-      for (const participantDetails of partDetails) {
-        if (!participantDetails) continue; // skip invalid users
-
-        if (
-          !oldParticipants.some((p) => p.user.equals(participantDetails._id))
-        ) {
-          oldParticipants.push({
-            _id: new Types.ObjectId(),
-            conversation: new Types.ObjectId(String(newConversation._id)),
-            user: new Types.ObjectId(String(participantDetails._id)),
-          });
-        }
-      }
-
-      await ConversationParticipantService.getRepository().insertMany(
-        oldParticipants,
-      );
-
-      await ConversationsService.getRepository().updateOne(
-        { _id: newConversation._id },
-        { $set: { participants: oldParticipants.map((x) => x._id) } },
-      );
-
-      // save logs for each participant added
-      for (const participantDetails of partDetails) {
-        if (!participantDetails) continue;
-
-        await MessageService.save({
-          conversation: new Types.ObjectId(String(newConversation._id)),
-          sender: currentUserDetails._id,
-          content: `{${currentUser}} added {${participantDetails.userId}} to the conversation`,
-          messageType: MessageTypes.LOG,
-          messageStatus: MessageStatus.DELIVERED,
-        });
-      }
-    } */
   }
 
   @SubscribeMessage('leaveConversation')
@@ -338,11 +254,35 @@ export class ConversationsGateway {
 
     if (!participants) throw new WsException('Invalid conversation');
 
+    const lastMessage = await MessageService.getLastMessage(conversationId);
+
+
+    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+      await MessageService.changeMessageStatus(conversationId, currentUser)
+
+      const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+        conversationId: conversationId,
+        group: participants.length > 2 ? true : false,
+        messageId: lastMessage[0]._id as string,
+        messageStatus: MessageStatus.SEEN,
+        seenBy: [...lastMessage[0].seenBy, currentUser],
+      };
+
+      SocketService.emitToFilteredSocket(
+        SocketEvents.STATUS_UPDATE,
+        participants,
+        currentUser,
+        payload,
+      );
+    }
+
     // using the service to leave the conversation
     await ConversationsService.leaveConversation(conversationId, currentUser);
+
+    const lastMsg = await MessageService.getLastMessage(conversationId);
+
     await MessageService.seenMessage(conversationId, currentUser)
 
-    const lastMessage = await MessageService.getLastMessage(conversationId);
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
@@ -368,15 +308,16 @@ export class ConversationsGateway {
 
     if (emittedSockets <= 0) return
 
-    const changed = await MessageService.getRepository().findByIdAndUpdate(
+    const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMessage[0]._id,
+        _id: lastMsg[0]._id,
+        messageStatus: { $ne: MessageStatus.SEEN }
       },
       {
         $set: { messageStatus: MessageStatus.DELIVERED },
       },
-      { new: true },
     );
+
     const payloadd: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
       conversationId: conversationId,
       group: participants.length > 2 ? true : false,
@@ -411,6 +352,7 @@ export class ConversationsGateway {
 
     const currentUser = SocketStore.getUserFromSocket(client.id);
     if (!currentUser) throw new WsException('Initiate socket connection');
+
     const conversation = await ConversationsService.findWhere({
       _id: conversationId
     })
@@ -421,6 +363,28 @@ export class ConversationsGateway {
       );
     if (!participants) throw new WsException('Invalid conversation');
 
+    const lastMessage = await MessageService.getLastMessage(conversationId);
+
+    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+      await MessageService.changeMessageStatus(conversationId, currentUser)
+
+      const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+        conversationId: conversationId,
+        group: participants.length > 2 ? true : false,
+        messageId: lastMessage[0]?._id as string,
+        messageStatus: MessageStatus.SEEN,
+        seenBy: [...lastMessage[0]?.seenBy, currentUser],
+      };
+
+      SocketService.emitToFilteredSocket(
+        SocketEvents.STATUS_UPDATE,
+        participants,
+        currentUser,
+        payload,
+      );
+
+    }
+
     const removedConversationInfo =
       await ConversationsService.removeParticipant(
         conversationId,
@@ -428,7 +392,8 @@ export class ConversationsGateway {
         participantId,
       );
 
-    const lastMessage = await MessageService.getLastMessage(conversationId);
+    const lastMsg = await MessageService.getLastMessage(conversationId);
+
     await MessageService.seenMessage(conversationId, currentUser)
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
@@ -455,15 +420,16 @@ export class ConversationsGateway {
 
     if (emittedSockets <= 0) return
 
-    const changed = await MessageService.getRepository().findByIdAndUpdate(
+    const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMessage[0]._id,
+        _id: lastMsg[0]._id,
+        messageStatus: { $ne: MessageStatus.SEEN }
       },
       {
         $set: { messageStatus: MessageStatus.DELIVERED },
       },
-      { new: true },
     );
+
     const payloadd: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
       conversationId: conversationId,
       group: participants.length > 2 ? true : false,
@@ -495,6 +461,7 @@ export class ConversationsGateway {
     const { name, conversationId } = data;
 
     const currentUser = SocketStore.getUserFromSocket(client.id);
+
     if (!currentUser) throw new WsException('Initiate socket connection');
 
     const conversation = await ConversationsService.findWhere(
@@ -507,17 +474,24 @@ export class ConversationsGateway {
       );
 
     if (!participants) throw new WsException('Invalid conversation');
-    const lastMessage = await MessageService.getLastMessage(conversationId);
+    // const lastMessage = await MessageService.getLastMessage(conversationId);
 
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
-      await MessageService.changeMessageStatus(conversationId, currentUser);
+
+
+    const lastMessage = await MessageService.getRepository()
+      .findOne({ conversation: new Types.ObjectId(conversationId) })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
+      const taskTask = await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: conversation[0].participants.length > 2 ? true : false,
-        messageId: lastMessage?._id as string,
+        messageId: lastMessage._id as string,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage?.seenBy, currentUser],
+        seenBy: [...lastMessage.seenBy, currentUser],
       };
 
       SocketService.emitToFilteredSocket(
@@ -526,7 +500,6 @@ export class ConversationsGateway {
         currentUser,
         payload,
       );
-
     }
 
     const renamedConversationInfo =
@@ -536,19 +509,19 @@ export class ConversationsGateway {
         name,
       );
 
-    const lastMessage = await MessageService.getLastMessage(conversationId);
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
-      await MessageService.changeMessageStatus(conversationId, currentUser);
-    }
+    const lastMsg = await MessageService.getRepository()
+      .findOne({ conversation: new Types.ObjectId(conversationId) })
+      .sort({ createdAt: -1 })
+      .lean();
 
     await MessageService.seenMessage(conversationId, currentUser);
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage[0].createdAt,
+      createdAt: lastMessage.createdAt,
       group: participants.length > 2 ? true : false,
-      message: lastMessage[0].content,
-      messageType: lastMessage[0].messageType,
+      message: lastMessage.content,
+      messageType: lastMessage.messageType,
       new: false,
       userId: currentUser,
       name,
@@ -567,16 +540,16 @@ export class ConversationsGateway {
 
     if (emittedSockets <= 0) return
 
-
-    const changed = await MessageService.getRepository().findByIdAndUpdate(
+    const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMessage[0]._id,
+        _id: lastMsg._id,
+        messageStatus: { $ne: MessageStatus.SEEN }
       },
       {
         $set: { messageStatus: MessageStatus.DELIVERED },
       },
-      { new: true },
     );
+
     const payloadd: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
       conversationId: conversationId,
       group: participants.length > 2 ? true : false,
