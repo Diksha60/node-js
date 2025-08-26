@@ -17,8 +17,6 @@ import {
   MessageStatus,
   MessageTypes,
 } from 'src/messages/entities/message.entity';
-import { Conversation } from 'src/conversations/entities/conversation.entity';
-import { ValidationWithModelPipe } from 'src/common/helpers/validation-helper';
 import {
   type leaveConversationDto,
   leaveConversationSchema,
@@ -27,14 +25,16 @@ import {
   renameConversationSchema,
   type addParticipantsDto,
   type renameConversationDto,
+  addParticipantsSchema,
 } from 'src/chat/chat.validator';
 import {
   SocketEvents,
   SocketPayloads,
 } from 'src/common/constants/socket-events';
 import { TenantDatabaseInterceptor } from 'src/tenant-database/tenant-database.interceptor';
-import { User, UserDocument } from 'src/users/entities/user.entity';
+import { UserDocument } from 'src/users/entities/user.entity';
 import { ServiceInstances } from 'src/tenant-database/tenant-database.service';
+import { ZodValidationPipe } from 'src/common/pipes/zod-validation/zod-validation.pipe';
 
 @UseFilters(new SocketExceptionFilter())
 @WebSocketGateway({
@@ -53,7 +53,12 @@ export class ConversationsGateway {
 
   @SubscribeMessage('addParticipants')
   async addParticipants(
-    @MessageBody() // AddParticipantsValidationPipe
+    @MessageBody(
+      new ZodValidationPipe(
+        addParticipantsSchema,
+        (error) => new WsException(error),
+      ),
+    ) // AddParticipantsValidationPipe
     data: addParticipantsDto,
     @ConnectedSocket() client: Socket,
   ) {
@@ -203,7 +208,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMessage[0]._id,
+        _id: lastMessage._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -227,7 +232,10 @@ export class ConversationsGateway {
   @SubscribeMessage('leaveConversation')
   async leaveConversation(
     @MessageBody(
-      ValidationWithModelPipe(Conversation.name, leaveConversationSchema),
+      new ZodValidationPipe(
+        leaveConversationSchema,
+        (error) => new WsException(error),
+      ),
     )
     data: leaveConversationDto,
     @ConnectedSocket() client: Socket,
@@ -256,15 +264,15 @@ export class ConversationsGateway {
 
     const lastMessage = await MessageService.getLastMessage(conversationId);
 
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+    if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
       await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage[0]._id as string,
+        messageId: lastMessage.id,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage[0].seenBy, currentUser],
+        seenBy: [...lastMessage.seenBy, currentUser],
       };
 
       SocketService.emitToFilteredSocket(
@@ -303,15 +311,15 @@ export class ConversationsGateway {
     const emittedSockets = SocketService.emitToFilteredSocket(
       SocketEvents.LOG_MESSAGE,
       participants,
-      currentUser as string,
-      payload as SocketPayloads[SocketEvents.LOG_MESSAGE],
+      currentUser,
+      payload,
     );
 
     if (emittedSockets <= 0) return;
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMsg[0]._id,
+        _id: lastMsg._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -335,7 +343,10 @@ export class ConversationsGateway {
   @SubscribeMessage('removeParticipant')
   async removeParticipant(
     @MessageBody(
-      ValidationWithModelPipe(Conversation.name, removeParticipantSchema),
+      new ZodValidationPipe(
+        removeParticipantSchema,
+        (error) => new WsException(error),
+      ),
     )
     data: removeParticipantDto,
     @ConnectedSocket() client: Socket,
@@ -364,15 +375,15 @@ export class ConversationsGateway {
 
     const lastMessage = await MessageService.getLastMessage(conversationId);
 
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+    if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
       await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage[0]?._id as string,
+        messageId: lastMessage.id,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage[0]?.seenBy, currentUser],
+        seenBy: [...lastMessage.seenBy, currentUser],
       };
 
       SocketService.emitToFilteredSocket(
@@ -412,7 +423,7 @@ export class ConversationsGateway {
     const emittedSockets = SocketService.emitToFilteredSocket(
       SocketEvents.LOG_MESSAGE,
       participants,
-      currentUser as string,
+      currentUser,
       payload,
     );
 
@@ -420,7 +431,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMsg[0]._id,
+        _id: lastMsg._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -443,7 +454,10 @@ export class ConversationsGateway {
   @SubscribeMessage('renameConversation')
   async renameConversation(
     @MessageBody(
-      ValidationWithModelPipe(Conversation.name, renameConversationSchema),
+      new ZodValidationPipe(
+        renameConversationSchema,
+        (error) => new WsException(error),
+      ),
     )
     data: renameConversationDto,
     @ConnectedSocket() client: Socket,
@@ -530,7 +544,7 @@ export class ConversationsGateway {
     const emittedSockets = SocketService.emitToFilteredSocket(
       SocketEvents.LOG_MESSAGE,
       participants,
-      currentUser as string,
+      currentUser,
       payload,
     );
 
