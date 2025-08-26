@@ -212,7 +212,6 @@ export class ConversationsService extends BaseService<ChatDocument> {
     userId: string,
     name: string,
   ) {
-
     const conversation = await this.getWithCreatedBy(conversationId);
 
     if (!conversation) {
@@ -252,13 +251,14 @@ export class ConversationsService extends BaseService<ChatDocument> {
       messageType: MessageTypes.LOG,
     });
 
-    await this.getRepository().updateOne({
-      _id: new Types.ObjectId(conversationId)
-    },
+    await this.getRepository().updateOne(
       {
-        $set: { name: name }
-      }
-    )
+        _id: new Types.ObjectId(conversationId),
+      },
+      {
+        $set: { name: name },
+      },
+    );
 
     return {
       conversation,
@@ -311,7 +311,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     // this is log for leaving the conversation
     const lastMsg = `{${userId}} has left the conversation`;
-    await this.messageService.save({
+    const leaveLog = await this.messageService.save({
       conversation: conversation._id,
       sender: mongooseUserId._id,
       content: lastMsg,
@@ -471,6 +471,4 @@ export class ConversationsService extends BaseService<ChatDocument> {
       ])
     )[0];
   }
-
-
 }
