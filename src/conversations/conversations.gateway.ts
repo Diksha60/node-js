@@ -293,7 +293,7 @@ export class ConversationsGateway {
       messageType: lastMessage[0].messageType,
       new: false,
       userId: currentUser,
-      name: conversationLeftInfo.converasiton?.name ?? null,
+      name: conversationLeftInfo.conversation?.name ?? null,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
