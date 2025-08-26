@@ -232,7 +232,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       },
     });
 
-    await this.messageService.save({
+    const renamed = await this.messageService.save({
       conversation: conversation._id,
       sender: userDetails[0]._id,
       content: lastMsg,
@@ -251,7 +251,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     return {
       conversation,
-      message: 'Converastion renamed successfully',
+      message: renamed,
     };
   }
 
@@ -449,4 +449,6 @@ export class ConversationsService extends BaseService<ChatDocument> {
       ])
     )[0];
   }
+
+
 }
