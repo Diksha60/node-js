@@ -274,14 +274,14 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
   ) {
-    await this.MessageService.getRepository().findByIdAndUpdate(
+    await this.MessageService.getRepository().updateMany(
       {
         _id: message._id,
+        messageStatus: { $eq: MessageStatus.SENT },
       },
       {
         $set: { messageStatus: MessageStatus.DELIVERED },
       },
-      { new: true },
     );
     const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
       conversationId: conversation.id,
@@ -318,7 +318,10 @@ export class ChatService {
       .map((message) => message._id);
 
     await this.MessageService.getRepository().updateMany(
-      { conversation: { $in: notOurMessages } },
+      {
+        conversation: { $in: notOurMessages },
+        messageStatus: { $eq: MessageStatus.SENT },
+      },
       { $set: { messageStatus: MessageStatus.DELIVERED } },
     );
   }
