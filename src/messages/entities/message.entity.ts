@@ -13,13 +13,17 @@ export enum MessageTypes {
   MEDIA = 'media',
 }
 
-export type MessageDocument = Message & Document;
-
+export type MessageDocument = Message &
+  Document<Types.ObjectId> & {
+    createdAt: Date;
+    updatedAt: Date;
+  };
 @Schema({ timestamps: true })
 export class Message {
   @Prop({ type: Types.ObjectId, ref: 'Conversation', required: true })
   conversation: Types.ObjectId;
 
+  //TODO: User to conversationParticipant
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   sender: Types.ObjectId;
 

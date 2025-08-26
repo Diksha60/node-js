@@ -4,18 +4,23 @@ import { Socket } from 'socket.io';
 import { SocketEvents } from 'src/common/constants/socket-events';
 import { ZodError } from 'zod';
 
-@Catch(WsException)
+@Catch(WsException, Error)
 export class SocketExceptionFilter extends BaseWsExceptionFilter {
-  catch(exception: WsException, host: ArgumentsHost) {
+  catch(exception: WsException | Error, host: ArgumentsHost) {
     const ctx = host.switchToWs();
     const client = ctx.getClient<Socket>();
+    if (!client) return;
 
-    // Emit the error event back to the same client
-    const rawError = exception.getError() as any;
-    if (rawError.data instanceof ZodError && rawError.data.issues.length) {
-      client.emit(SocketEvents.ERROR, {
-        message: `${rawError.data.issues[0].path[0]}: ${rawError.data.issues[0].message}`,
-      });
-    } else client.emit(SocketEvents.ERROR, { message: rawError });
+    let payload: string | undefined;
+
+    if (exception instanceof WsException) {
+      const rawError = exception.getError() as any;
+      payload = `${rawError.issues[0].path[0]}: ${rawError.issues[0].message}`;
+    } else if (exception instanceof Error) {
+      payload = exception.message;
+    }
+    client.emit(SocketEvents.ERROR, {
+      message: payload ?? 'Something went wrong',
+    });
   }
 }

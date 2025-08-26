@@ -29,9 +29,9 @@ export class MessagesController {
     private readonly userService: UsersService,
     @Inject()
     private readonly conversationService: ConversationsService,
-  ) { }
+  ) {}
 
-  @Post()
+  /* @Post()
   async create(
     @Body()
     body: {
@@ -57,7 +57,7 @@ export class MessagesController {
       // data: createdMessage,
       data: '',
     };
-  }
+  } */
 
   @Get(':conversationId')
   @ApiQuery({

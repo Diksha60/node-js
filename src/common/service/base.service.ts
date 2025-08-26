@@ -1,3 +1,4 @@
+import { Require_id } from 'mongoose';
 import { Model, Document } from 'mongoose';
 
 export class BaseService<T extends Document> {
@@ -7,15 +8,18 @@ export class BaseService<T extends Document> {
     this.entity = entity;
   }
 
-  async save(data: any) {
-    const created = new this.entity({
-      ...data,
-    });
-    return await created.save();
+  async save(data: Partial<T>): Promise<T> {
+    const created = new this.entity(data);
+    return created.save();
   }
 
-  async saveMany(data: any[]) {
-    return await this.entity.insertMany(data);
+  // async saveMany(data: any[]) {
+  //   return await this.entity.insertMany(data);
+  // }
+
+  async saveMany(data: Partial<T>[]): Promise<T[]> {
+    const docs = await this.entity.insertMany<T>(data as T[], { lean: true });
+    return docs;
   }
 
   async saveIfNotExists(data: any) {
@@ -33,7 +37,7 @@ export class BaseService<T extends Document> {
   }
 
   async findWhere(where: any) {
-    const result = await this.entity.find(where);
+    const result = await this.entity.find<T>(where);
     return result;
   }
 

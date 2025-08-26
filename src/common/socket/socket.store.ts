@@ -18,6 +18,12 @@ export class SocketStore {
     this.userSocketStore.set(userId, socketId);
     this.store.set(socketId, socket);
   }
+  addTemp(userId: string, socketId: string) {
+    this.userSocketStore.set(userId, socketId);
+  }
+  getTemp() {
+    return Array.from(this.userSocketStore.keys());
+  }
 
   getFromUser(userId: string) {
     const getSocket = this.userSocketStore.get(userId);

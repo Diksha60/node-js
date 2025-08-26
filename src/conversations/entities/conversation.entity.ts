@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 
-export type ChatDocument = Conversation & Document;
+export type ChatDocument = Conversation & Document<Types.ObjectId>;
 
 export enum ConversationType {
   GROUP = 'group',
@@ -23,6 +23,7 @@ export class Conversation {
   @Prop()
   name: string;
 
+  // TODO: User conversationParticipant
   @Prop({ type: Types.ObjectId, ref: 'User' })
   createdBy: Types.ObjectId;
 

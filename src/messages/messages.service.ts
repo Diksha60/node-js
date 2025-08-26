@@ -1,4 +1,4 @@
-import { Body, forwardRef, Inject, Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { BaseService } from 'src/common/service/base.service';
 import {
@@ -9,7 +9,13 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { ConversationsService } from 'src/conversations/conversations.service';
 import { ConversationParticipantService } from 'src/conversation-participant/conversation-participant.service';
+import { ObjectId } from 'src/conversations/conversations.service';
 
+export type LastMessage = Message &
+  ObjectId & {
+    createdAt: Date;
+    updatedAt: Date;
+  };
 @Injectable()
 export class MessageService extends BaseService<MessageDocument> {
   constructor(
@@ -23,7 +29,7 @@ export class MessageService extends BaseService<MessageDocument> {
     super(MessageModel);
   }
 
-  async createMessage(
+  /* async createMessage(
     @Body()
     body: {
       senderId: string;
@@ -40,12 +46,12 @@ export class MessageService extends BaseService<MessageDocument> {
 
     if (!conversationExists || conversationExists === null) {
       const newConv = await this.ConversationService.save({
-        participants: [],
+        // participants: [],
         lastMessage: content,
       });
-      conversationId = newConv._id as string;
+      conversationId = newConv._id as unknown as string;
     } else {
-      conversationId = conversationExists._id as string;
+      conversationId = conversationExists._id as unknown as string;
     }
 
     const senderParticipant =
@@ -94,14 +100,14 @@ export class MessageService extends BaseService<MessageDocument> {
       sender: new Types.ObjectId(senderId),
       content: content,
       conversation: new Types.ObjectId(conversationId),
-      messageStatus: 'sent',
+      messageStatus: MessageStatus.SENT,
     });
 
     return {
       message: 'Message created successfully',
       data: newMessage,
     };
-  }
+  } */
 
   async fetchMessages(conversationId: string, page?: string, limit?: string) {
     const pageNum = page ? parseInt(page, 10) : 1;
@@ -272,24 +278,29 @@ export class MessageService extends BaseService<MessageDocument> {
     return updatedMessages;
   }
 
-  async getLastMessage(conversationId: string) {
-    const lastMessage = await this.getRepository().aggregate([
-      {
-        $match: {
-          conversation: new Types.ObjectId(conversationId),
+  async getLastMessage(conversationId: string): Promise<LastMessage> {
+    return (
+      await this.getRepository().aggregate<LastMessage>([
+        {
+          $match: {
+            conversation: new Types.ObjectId(conversationId),
+          },
         },
-      },
-      {
-        $sort: {
-          createdAt: -1,
+        {
+          $sort: {
+            createdAt: -1,
+          },
         },
-      },
-      {
-        $limit: 1,
-      },
-    ]);
-
-    return lastMessage;
+        {
+          $limit: 1,
+        },
+        {
+          $addFields: {
+            id: { $toString: '$_id' },
+          },
+        },
+      ])
+    )[0];
   }
   async getLastMessageOfConversations(conversationIds: string[]) {
     const latestMessages = await this.getRepository().aggregate([
