@@ -106,7 +106,8 @@ export class ChatGateway implements OnGatewayDisconnect {
       .map((message) => message._id);
 
     await MessageService.getRepository().updateMany(
-      { conversation: { $in: notOurMessages } },
+      { conversation: { $in: notOurMessages }, messageStatus: { $eq: MessageStatus.SENT } },
+
       { $set: { messageStatus: MessageStatus.DELIVERED } },
     );
   }
@@ -313,6 +314,7 @@ export class ChatGateway implements OnGatewayDisconnect {
       },
       { new: true },
     );
+
     const payloadd: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
       conversationId: conversationId,
       group: conversation.participants.length > 2 ? true : false,
