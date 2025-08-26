@@ -217,7 +217,7 @@ export class ConversationsGateway {
 
     SocketService.emitToSocket(
       SocketEvents.STATUS_UPDATE,
-      participants,
+      participantsToEmit,
       payloadd,
     );
 
@@ -243,9 +243,7 @@ export class ConversationsGateway {
     if (!currentUser) throw new WsException('Initiate socket connection');
 
     const { conversationId } = data;
-    const conversation = await ConversationsService.findWhere({
-      _id: conversationId
-    })
+    const conversation = await ConversationsService.getWithCreatedBy(conversationId)
 
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
@@ -277,7 +275,10 @@ export class ConversationsGateway {
     }
 
     // using the service to leave the conversation
-    await ConversationsService.leaveConversation(conversationId, currentUser);
+    const conversationLeftInfo = await ConversationsService.leaveConversation(
+      conversationId,
+      currentUser,
+    );
 
     const lastMsg = await MessageService.getLastMessage(conversationId);
 
@@ -292,11 +293,11 @@ export class ConversationsGateway {
       messageType: lastMessage[0].messageType,
       new: false,
       userId: currentUser,
-      name: conversation[0].name ?? null,
+      name: conversationLeftInfo.converasiton?.name ?? null,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
-      createdBy: conversation[0].createdBy.userId,
+      createdBy: conversationLeftInfo.conversation.createdBy.userId,
     };
 
     const emittedSockets = SocketService.emitToFilteredSocket(
@@ -353,9 +354,7 @@ export class ConversationsGateway {
     const currentUser = SocketStore.getUserFromSocket(client.id);
     if (!currentUser) throw new WsException('Initiate socket connection');
 
-    const conversation = await ConversationsService.findWhere({
-      _id: conversationId
-    })
+    const conversation = await ConversationsService.getWithCreatedBy(conversationId)
 
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
@@ -407,8 +406,8 @@ export class ConversationsGateway {
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
-      name: conversation[0].name ?? null,
-      createdBy: conversation[0].createdBy
+      name: removedConversationInfo.conversation?.name ?? null,
+      createdBy: removedConversationInfo.conversation?.createdBy.userId
     };
 
     const emittedSockets = SocketService.emitToFilteredSocket(
@@ -464,9 +463,7 @@ export class ConversationsGateway {
 
     if (!currentUser) throw new WsException('Initiate socket connection');
 
-    const conversation = await ConversationsService.findWhere(
-      { _id: conversationId }
-    )
+    const conversation = await ConversationsService.getWithCreatedBy(conversationId)
 
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
@@ -484,12 +481,12 @@ export class ConversationsGateway {
       .lean();
 
     if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
-      const taskTask = await MessageService.changeMessageStatus(conversationId, currentUser);
+      await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: conversation[0].participants.length > 2 ? true : false,
-        messageId: lastMessage._id as string,
+        messageId: lastMessage._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
         seenBy: [...lastMessage.seenBy, currentUser],
       };
@@ -518,11 +515,11 @@ export class ConversationsGateway {
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage.createdAt,
+      createdAt: renamedConversationInfo.message?.createdAt,
       group: participants.length > 2 ? true : false,
-      message: lastMessage.content,
-      messageType: lastMessage.messageType,
-      new: false,
+      message: renamedConversationInfo.message?.content,
+      messageType: renamedConversationInfo.message?.messageType,
+      new: true,
       userId: currentUser,
       name,
       participants: participants.map(
