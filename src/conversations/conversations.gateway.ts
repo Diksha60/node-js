@@ -366,6 +366,7 @@ export class ConversationsGateway {
 
     const conversation =
       await ConversationsService.getWithCreatedBy(conversationId);
+    if (!conversation) throw new WsException('Invalid conversation');
 
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
@@ -394,36 +395,33 @@ export class ConversationsGateway {
       );
     }
 
-    const removedConversationInfo =
+    const { message: currentMessage, conversation: currentConversation } =
       await ConversationsService.removeParticipant(
         conversationId,
         currentUser,
         participantId,
       );
 
-    const lastMsg = await MessageService.getLastMessage(conversationId);
-
     await MessageService.seenMessage(conversationId, currentUser);
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage.createdAt as unknown as string,
+      createdAt: currentMessage.createdAt as unknown as string,
       group: participants.length > 2 ? true : false,
-      message: lastMessage.content,
-      messageType: lastMessage.messageType,
+      message: currentMessage.content,
+      messageType: currentMessage.messageType,
       new: false,
       userId: currentUser,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
-      name: removedConversationInfo.conversation?.name ?? null,
-      createdBy: removedConversationInfo.conversation?.createdBy.userId,
+      name: currentConversation?.name ?? null,
+      createdBy: currentConversation?.createdBy.userId,
     };
 
-    const emittedSockets = SocketService.emitToFilteredSocket(
+    const emittedSockets = SocketService.emitToSocket(
       SocketEvents.LOG_MESSAGE,
       participants,
-      currentUser,
       payload,
     );
 
@@ -431,7 +429,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMsg._id,
+        _id: currentMessage._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {

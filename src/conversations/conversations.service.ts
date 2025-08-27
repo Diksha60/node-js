@@ -437,7 +437,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
         lastMessage: lastMsg,
       },
     });
-    const leaveLog = await this.messageService.save({
+    const removeLog = await this.messageService.save({
       conversation: conversation._id,
       sender: adminUserId._id,
       content: `{${participantId}} has been removed from the conversation`,
@@ -448,7 +448,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     return {
       conversation,
-      message: 'Participant removed successfully.',
+      message: removeLog,
     };
   }
   async getWithCreatedBy(
