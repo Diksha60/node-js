@@ -126,54 +126,7 @@ export class ChatGateway implements OnGatewayDisconnect {
     data: seenMessageDto,
     @ConnectedSocket() client: Socket,
   ) {
-    const {
-      MessageService,
-      ConversationParticipantService,
-      SocketStore,
-      ConversationsService,
-      SocketService,
-    } = client.data.tenantServices as ServiceInstances;
-
-    const userId = SocketStore.getUserFromSocket(client.id);
-    if (!userId) throw new WsException('Initiate socket connection');
-
-    const { conversationId } = data;
-
-    // Check If conversationId exists
-    const conversation = await ConversationsService.find(conversationId);
-    if (!conversation)
-      throw new WsException('No any conversation with such id found');
-
-    // Get participants of conversation
-    const participants =
-      await ConversationParticipantService.getParticipantsExcludingSelf(
-        conversationId,
-        userId,
-      );
-
-    if (!participants) throw new WsException('Invalid conversation');
-
-    // using the seen logic from the message service
-    const updatedMessage = await MessageService.seenMessage(
-      conversation.id,
-      userId,
-    );
-    await MessageService.changeMessageStatus(conversation.id, userId);
-
-    const messages = await MessageService.getLastMessage(conversation.id);
-
-    const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
-      conversationId: conversationId,
-      messageId: messages.id,
-      group: conversation.participants.length > 2 ? true : false,
-      messageStatus: MessageStatus.SEEN,
-      seenBy: updatedMessage!.seenBy,
-    };
-
-    SocketService.emitToSocket(
-      SocketEvents.STATUS_UPDATE,
-      participants,
-      payload,
-    );
+    const { ChatService } = client.data.tenantServices as ServiceInstances;
+    return await ChatService.seenMessage(client.id, data);
   }
 }

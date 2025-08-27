@@ -24,6 +24,7 @@ import { UsersService } from 'src/users/users.service';
 import {
   CreateConversationDto,
   InitializeChatDto,
+  seenMessageDto,
   SendMessageDto,
 } from './chat.validator';
 import { ConversationType } from 'src/conversations/entities/conversation.entity';
@@ -324,6 +325,36 @@ export class ChatService {
         messageStatus: { $eq: MessageStatus.SENT },
       },
       { $set: { messageStatus: MessageStatus.DELIVERED } },
+    );
+  }
+
+  async seenMessage(clientId: string, data: seenMessageDto) {
+    const { conversationId } = data;
+    const { userId, conversation, participants } =
+      await this.validateSendMessage(clientId, conversationId);
+
+    // using the seen logic from the message service
+    const updatedMessage = await this.MessageService.seenMessage(
+      conversation.id,
+      userId,
+    );
+    await this.MessageService.changeMessageStatus(conversation.id, userId);
+
+    // const messages = await this.MessageService.getLastMessage(conversation.id);
+    if (!updatedMessage) return;
+
+    const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+      conversationId: conversationId,
+      messageId: updatedMessage.id,
+      group: conversation.participants.length > 2 ? true : false,
+      messageStatus: MessageStatus.SEEN,
+      seenBy: updatedMessage!.seenBy,
+    };
+
+    this.SocketService.emitToSocket(
+      SocketEvents.STATUS_UPDATE,
+      participants,
+      payload,
     );
   }
 }
