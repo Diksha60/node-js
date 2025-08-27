@@ -190,7 +190,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
             createdBy: '$createdBy.userId',
             group: {
               $cond: {
-                if: { $eq: ['$conversationType', 'group'] },
+                if: { $eq: ['$conversationType', ConversationType.GROUP] },
                 then: true,
                 else: false,
               },
