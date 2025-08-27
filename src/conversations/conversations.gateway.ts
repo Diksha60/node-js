@@ -260,6 +260,7 @@ export class ConversationsGateway {
     const { conversationId } = data;
     const conversation =
       await ConversationsService.getWithCreatedBy(conversationId);
+    if (!conversation) throw new WsException('Invalid conversation');
 
     const participants =
       await ConversationParticipantService.getParticipantsUserDetails(
@@ -290,28 +291,26 @@ export class ConversationsGateway {
     }
 
     // using the service to leave the conversation
-    const conversationLeftInfo = await ConversationsService.leaveConversation(
-      conversationId,
-      currentUser,
-    );
+    const { conversation: currentConversation, message: currentMessage } =
+      await ConversationsService.leaveConversation(conversationId, currentUser);
 
-    const lastMsg = await MessageService.getLastMessage(conversationId);
+    // const lastMsg = await MessageService.getLastMessage(conversationId);
 
     await MessageService.seenMessage(conversationId, currentUser);
 
     const payload: SocketPayloads[SocketEvents.LOG_MESSAGE] = {
       conversationId: conversationId,
-      createdAt: lastMessage.createdAt as unknown as string,
+      createdAt: currentMessage.createdAt as unknown as string,
       group: participants.length > 2 ? true : false,
-      message: lastMessage.content,
-      messageType: lastMessage.messageType,
+      message: currentMessage.content,
+      messageType: currentMessage.messageType,
       new: false,
       userId: currentUser,
-      name: conversationLeftInfo.conversation?.name ?? null,
+      name: currentConversation?.name ?? null,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
-      createdBy: conversationLeftInfo.conversation.createdBy.userId,
+      createdBy: currentConversation.createdBy.userId,
       logMessageType: LogMessageTypes.LEAVE_CONVERSATION,
       changedParticipants: [currentUser],
     };
@@ -327,7 +326,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMsg._id,
+        _id: currentMessage._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -395,10 +394,9 @@ export class ConversationsGateway {
         seenBy: [...lastMessage.seenBy, currentUser],
       };
 
-      SocketService.emitToFilteredSocket(
+      SocketService.emitToSocket(
         SocketEvents.STATUS_UPDATE,
         participants,
-        currentUser,
         payload,
       );
     }
@@ -511,10 +509,9 @@ export class ConversationsGateway {
         seenBy: [...lastMessage.seenBy, currentUser],
       };
 
-      SocketService.emitToFilteredSocket(
+      SocketService.emitToSocket(
         SocketEvents.STATUS_UPDATE,
         participants,
-        currentUser,
         payload,
       );
     }
