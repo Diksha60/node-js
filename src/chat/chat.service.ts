@@ -110,13 +110,23 @@ export class ChatService {
     return conversation._id;
   }
 
-  async addParticipants(
+  async addParticipantsIfNotExists(
     conversationId: Types.ObjectId,
     allUserInfo: UserDocument[],
   ) {
+    const participantsInfo =
+      await this.ConversationParticipantService.findWhere({
+        conversation: conversationId,
+      });
+    const newParticipantsUserInfo = allUserInfo.filter((userInfo) =>
+      participantsInfo.every(
+        (participantInfo) =>
+          participantInfo.user.toString() !== userInfo._id.toString(),
+      ),
+    );
     const conversationParticipant =
       await this.ConversationParticipantService.saveMany(
-        allUserInfo.map((participant) => ({
+        newParticipantsUserInfo.map((participant) => ({
           conversation: conversationId,
           user: participant._id,
         })),
@@ -141,7 +151,7 @@ export class ChatService {
       allParticipants,
     );
 
-    await this.addParticipants(conversation, allUserInfo);
+    await this.addParticipantsIfNotExists(conversation, allUserInfo);
     return {
       event: SocketEvents.CONVERSATION_INFO,
       data: { conversationId: conversation },
