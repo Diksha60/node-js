@@ -40,7 +40,7 @@ export class ChatService {
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
     @Inject() private readonly UsersService: UsersService,
-  ) {}
+  ) { }
 
   async addToStore(clientId, userId) {
     this.SocketStore.addTemp(userId, clientId);
@@ -147,7 +147,8 @@ export class ChatService {
   }
 
   async sendMessage(clientId: string, data: SendMessageDto) {
-    const { conversationId, message } = data;
+    const { conversationId, message, media } = data;
+
     const { userId, conversation, participants } =
       await this.validateSendMessage(clientId, conversationId);
     const messageInfo = await this.createMessage(
@@ -155,7 +156,9 @@ export class ChatService {
       conversation,
       participants,
       message,
+      media
     );
+
     await this.emitMessage(userId, conversation, participants, messageInfo);
   }
 
@@ -193,7 +196,9 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
+    media?: string[]
   ) {
+
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
       conversation.id,
@@ -219,17 +224,44 @@ export class ChatService {
     }
 
     const user = await this.UsersService.findWhere({ userId });
-    const messageInfo = await this.MessageService.save({
-      conversation: new Types.ObjectId(conversation.id),
-      content: message, // Crypt
-      messageStatus: MessageStatus.SENT,
-      sender: new Types.ObjectId(user[0].id),
-      seenBy: [userId],
-      messageType: MessageTypes.TEXT,
-    });
+    let messageInfo;
+
+    if (message && media?.length) {
+      // text + media
+      messageInfo = await this.MessageService.save({
+        conversation: new Types.ObjectId(conversation.id),
+        content: message,
+        media,
+        messageStatus: MessageStatus.SENT,
+        sender: new Types.ObjectId(user[0].id),
+        seenBy: [userId],
+        messageType: MessageTypes.MEDIA,
+      });
+    } else if (media?.length) {
+      // media only
+      messageInfo = await this.MessageService.save({
+        conversation: new Types.ObjectId(conversation.id),
+        media,
+        messageStatus: MessageStatus.SENT,
+        sender: new Types.ObjectId(user[0].id),
+        seenBy: [userId],
+        messageType: MessageTypes.MEDIA,
+      });
+    } else {
+      // text only
+      messageInfo = await this.MessageService.save({
+        conversation: new Types.ObjectId(conversation.id),
+        content: message,
+        messageStatus: MessageStatus.SENT,
+        sender: new Types.ObjectId(user[0].id),
+        seenBy: [userId],
+        messageType: MessageTypes.TEXT,
+      });
+    }
+
     await this.ConversationsService.update(conversation.id, {
       $set: {
-        lastMessage: message,
+        lastMessage: message ?? `{${userId}} upload media`,
       },
     });
 
@@ -245,19 +277,40 @@ export class ChatService {
     message: MessageDocument,
   ) {
     // If the user is in online "notify" that user with message
-    const payload: SocketPayloads[SocketEvents.MESSAGE] = {
-      message: message.content,
-      createdAt: message.createdAt,
-      new: conversation.lastMessage ? false : true,
-      group: conversation.participants.length > 2 ? true : false,
-      conversationId: conversation.id,
-      userId: userId,
-      messageType: MessageTypes.TEXT,
-      createdBy: conversation.createdBy.userId,
-      participants: participants.map(
-        (participant) => participant.userDetail[0].userId,
-      ),
-    };
+    let payload: SocketPayloads[SocketEvents.MESSAGE];
+    if (message.messageType === 'media') {
+      payload = {
+        message: message.content,
+        media: message.media,
+        createdAt: message.createdAt,
+        new: conversation.lastMessage ? false : true,
+        group: conversation.participants.length > 2 ? true : false,
+        conversationId: conversation.id,
+        userId: userId,
+        messageType: MessageTypes.MEDIA,
+        createdBy: conversation.createdBy.userId,
+        participants: participants.map(
+          (participant) => participant.userDetail[0].userId,
+        ),
+      };
+
+    } else {
+      payload = {
+        message: message.content,
+        media: message.media,
+        createdAt: message.createdAt,
+        new: conversation.lastMessage ? false : true,
+        group: conversation.participants.length > 2 ? true : false,
+        conversationId: conversation.id,
+        userId: userId,
+        messageType: MessageTypes.TEXT,
+        createdBy: conversation.createdBy.userId,
+        participants: participants.map(
+          (participant) => participant.userDetail[0].userId,
+        ),
+      };
+
+    }
 
     const emittedSockets = this.SocketService.emitToFilteredSocket(
       SocketEvents.MESSAGE,

@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import {
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */ import {
   ConnectedSocket,
   MessageBody,
   SubscribeMessage,
@@ -203,7 +202,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMessage[0]._id,
+        _id: lastMessage._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -256,15 +255,15 @@ export class ConversationsGateway {
 
     const lastMessage = await MessageService.getLastMessage(conversationId);
 
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+    if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
       await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage[0]._id as string,
+        messageId: lastMessage._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage[0].seenBy, currentUser],
+        seenBy: [...lastMessage.seenBy, currentUser],
       };
 
       SocketService.emitToFilteredSocket(
@@ -311,7 +310,7 @@ export class ConversationsGateway {
 
     const changed = await MessageService.getRepository().updateMany(
       {
-        _id: lastMsg[0]._id,
+        _id: lastMsg._id,
         messageStatus: { $ne: MessageStatus.SEEN },
       },
       {
@@ -364,15 +363,15 @@ export class ConversationsGateway {
 
     const lastMessage = await MessageService.getLastMessage(conversationId);
 
-    if (lastMessage && !lastMessage[0].seenBy.includes(currentUser)) {
+    if (lastMessage && !lastMessage.seenBy.includes(currentUser)) {
       await MessageService.changeMessageStatus(conversationId, currentUser);
 
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage[0]?._id as string,
+        messageId: lastMessage?._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage[0]?.seenBy, currentUser],
+        seenBy: [...lastMessage?.seenBy, currentUser],
       };
 
       SocketService.emitToFilteredSocket(

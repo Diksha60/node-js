@@ -5,6 +5,7 @@ import {
   MessageDocument,
   Message,
   MessageStatus,
+  MessageTypes,
 } from './entities/message.entity';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConversationsService } from 'src/conversations/conversations.service';
@@ -28,86 +29,6 @@ export class MessageService extends BaseService<MessageDocument> {
   ) {
     super(MessageModel);
   }
-
-  /* async createMessage(
-    @Body()
-    body: {
-      senderId: string;
-      recieverId: string;
-      content: string;
-      conversationId?: string;
-      messageStatus?: string;
-    },
-  ) {
-    let { senderId, recieverId, content, conversationId } = body;
-
-    const conversationExists =
-      await this.ConversationService.find(conversationId);
-
-    if (!conversationExists || conversationExists === null) {
-      const newConv = await this.ConversationService.save({
-        // participants: [],
-        lastMessage: content,
-      });
-      conversationId = newConv._id as unknown as string;
-    } else {
-      conversationId = conversationExists._id as unknown as string;
-    }
-
-    const senderParticipant =
-      await this.ConversationParticipantService.getRepository().findOneAndUpdate(
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(senderId),
-        },
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(senderId),
-        },
-        { upsert: true, new: true },
-      );
-
-    const receiverParticipant =
-      await this.ConversationParticipantService.getRepository().findOneAndUpdate(
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(recieverId),
-        },
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(recieverId),
-        },
-        { upsert: true, new: true },
-      );
-
-    const conversationParticipant = [senderParticipant, receiverParticipant];
-    const participantsIds = conversationParticipant.map((p) => p._id);
-
-    await this.ConversationService.getRepository()
-      .findByIdAndUpdate(
-        new Types.ObjectId(conversationId),
-        {
-          $addToSet: {
-            participants: { $each: participantsIds },
-          },
-          $set: { lastMessage: content },
-        },
-        { new: true },
-      )
-      .exec();
-
-    const newMessage = await this.save({
-      sender: new Types.ObjectId(senderId),
-      content: content,
-      conversation: new Types.ObjectId(conversationId),
-      messageStatus: MessageStatus.SENT,
-    });
-
-    return {
-      message: 'Message created successfully',
-      data: newMessage,
-    };
-  } */
 
   async fetchMessages(conversationId: string, page?: string, limit?: string) {
     const pageNum = page ? parseInt(page, 10) : 1;
@@ -331,5 +252,36 @@ export class MessageService extends BaseService<MessageDocument> {
       { $unwind: '$user' },
     ]);
     return latestMessages;
+  }
+
+  async getMediaMessages(conversationId: string) {
+    const messageMessage = await this.getRepository().aggregate([
+      {
+        $match: {
+          conversation: new Types.ObjectId(conversationId),
+          messageType: MessageTypes.MEDIA
+
+        }
+      },
+      {
+        $sort: {
+          createdAt: -1
+        }
+      },
+      {
+        $project: { conversation: 0 }
+      }
+    ])
+
+    return {
+      message: 'Media message fetched successfully',
+      data: {
+        conversation: conversationId,
+        messages: messageMessage.flatMap((data: any) =>
+          Array.isArray(data?.content)
+            ? data.content.map((file: any) => file.path) : []
+        )
+      }
+    }
   }
 }

@@ -289,7 +289,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       user: mongooseUserId._id,
     });
 
-    if (!convParticipant.length) {
+    if (!convParticipant.length || convParticipant.length === 0) {
       throw new WsException(
         'There is no any conversation participants with such conversation id and user id',
       );
@@ -401,7 +401,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       user: participantUserId._id,
     });
 
-    if (!convParticipant) {
+    if (!convParticipant || convParticipant.length === 0) {
       throw new WsException(
         'There is no any conversation participants with such conversation id and user id',
       );
@@ -470,5 +470,28 @@ export class ConversationsService extends BaseService<ChatDocument> {
         },
       ])
     )[0];
+  }
+
+  // endpoint for getting all the media messages of a particular conversation
+  async sendMedia(conversationId: string, userId: string, files: string[]) {
+
+    const conversation = await this.getRepository().findOne(
+      { _id: new Types.ObjectId(conversationId) }
+    )
+    if (!conversation) {
+      throw new NotFoundException('No such conversation found')
+    }
+
+    const senderDetails = await this.UserService.findWhere(
+      { userId: userId }
+    )
+    if (!senderDetails) {
+      throw new NotFoundException('No such user found')
+    }
+
+    return {
+      message: "media uploaded",
+      data: files
+    }
   }
 }
