@@ -12,6 +12,13 @@ export enum SocketEvents {
   MESSAGE = 'message',
 }
 
+export enum LogMessageTypes {
+  ADD_PARTICIPANTS = 'addParticipants',
+  LEAVE_CONVERSATION = 'leaveConversation',
+  REMOVE_PARTICIPANT = 'removeParticipant',
+  RENAME_CONVERSATION = 'renameConversation',
+}
+
 export interface SocketPayloads {
   [SocketEvents.ERROR]: {
     data: {};
@@ -27,6 +34,8 @@ export interface SocketPayloads {
     name: string;
     participants: string[];
     createdBy: string;
+    logMessageType: LogMessageTypes;
+    changedParticipants: string[];
     // messageStatus: MessageStatus;
   };
   [SocketEvents.WARNING]: {

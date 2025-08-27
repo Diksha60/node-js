@@ -28,6 +28,7 @@ import {
   addParticipantsSchema,
 } from 'src/chat/chat.validator';
 import {
+  LogMessageTypes,
   SocketEvents,
   SocketPayloads,
 } from 'src/common/constants/socket-events';
@@ -149,7 +150,10 @@ export class ConversationsGateway {
         participants: conversationParticipant,
       },
     });
-    const lastMsg = `{${currentUser}} added {${allNewParticipants.map((newParticipants) => newParticipants.userId)}} to the conversation`;
+    const newUsersId = allNewParticipants.map(
+      (newParticipants) => newParticipants.userId,
+    );
+    const lastMsg = `{${currentUser}} added {${newUsersId.join(', ')}} to the conversation`;
     const logMsg = await MessageService.save({
       conversation: new Types.ObjectId(conversationId),
       sender: currentUserDetails._id,
@@ -192,6 +196,8 @@ export class ConversationsGateway {
         ]),
       ],
       createdBy: conversation.createdBy.userId,
+      logMessageType: LogMessageTypes.ADD_PARTICIPANTS,
+      changedParticipants: newUsersId,
     };
 
     const participantsToEmit =
@@ -306,6 +312,8 @@ export class ConversationsGateway {
         .map((participantDetail) => participantDetail.userDetail[0].userId)
         .filter((item) => item !== currentUser),
       createdBy: conversationLeftInfo.conversation.createdBy.userId,
+      logMessageType: LogMessageTypes.LEAVE_CONVERSATION,
+      changedParticipants: [currentUser],
     };
 
     const emittedSockets = SocketService.emitToFilteredSocket(
@@ -417,6 +425,8 @@ export class ConversationsGateway {
         .filter((item) => item !== currentUser && item !== participantId),
       name: currentConversation?.name ?? null,
       createdBy: currentConversation?.createdBy.userId,
+      logMessageType: LogMessageTypes.REMOVE_PARTICIPANT,
+      changedParticipants: [participantId],
     };
 
     const emittedSockets = SocketService.emitToSocket(
@@ -537,6 +547,8 @@ export class ConversationsGateway {
         (participantDetail) => participantDetail.userDetail[0].userId,
       ),
       createdBy: renamedConversationInfo.conversation?.createdBy?.userId,
+      logMessageType: LogMessageTypes.RENAME_CONVERSATION,
+      changedParticipants: [],
     };
 
     const emittedSockets = SocketService.emitToFilteredSocket(
