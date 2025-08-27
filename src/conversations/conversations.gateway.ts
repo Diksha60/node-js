@@ -422,7 +422,7 @@ export class ConversationsGateway {
       userId: currentUser,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
-        .filter((item) => item !== currentUser && item !== participantId),
+        .filter((item) => item !== participantId),
       name: currentConversation?.name ?? null,
       createdBy: currentConversation?.createdBy.userId,
       logMessageType: LogMessageTypes.REMOVE_PARTICIPANT,
@@ -551,10 +551,9 @@ export class ConversationsGateway {
       changedParticipants: [],
     };
 
-    const emittedSockets = SocketService.emitToFilteredSocket(
+    const emittedSockets = SocketService.emitToSocket(
       SocketEvents.LOG_MESSAGE,
       participants,
-      currentUser,
       payload,
     );
 
