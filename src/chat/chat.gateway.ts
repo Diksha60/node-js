@@ -17,6 +17,7 @@ import { ZodValidationPipe } from 'src/common/pipes/zod-validation/zod-validatio
 import {
   createConversationSchema,
   initializeChatSchema,
+  seenMessageSchema,
   sendMessageSchema,
 } from './chat.validator';
 import type {
@@ -116,7 +117,13 @@ export class ChatGateway implements OnGatewayDisconnect {
 
   @SubscribeMessage('seenMessage')
   async seenMessage(
-    @MessageBody() data: seenMessageDto,
+    @MessageBody(
+      new ZodValidationPipe(
+        seenMessageSchema,
+        (error) => new WsException(error),
+      ),
+    )
+    data: seenMessageDto,
     @ConnectedSocket() client: Socket,
   ) {
     const {
