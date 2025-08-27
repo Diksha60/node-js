@@ -414,7 +414,7 @@ export class ConversationsGateway {
       userId: currentUser,
       participants: participants
         .map((participantDetail) => participantDetail.userDetail[0].userId)
-        .filter((item) => item !== currentUser),
+        .filter((item) => item !== currentUser && item !== participantId),
       name: currentConversation?.name ?? null,
       createdBy: currentConversation?.createdBy.userId,
     };
