@@ -19,16 +19,17 @@ import {
   MessageStatus,
   MessageTypes,
 } from 'src/messages/entities/message.entity';
-import { LastMessage, MessageService } from 'src/messages/messages.service';
+import { MessageService } from 'src/messages/messages.service';
 import { UsersService } from 'src/users/users.service';
 import {
   CreateConversationDto,
   InitializeChatDto,
+  seenMessageDto,
   SendMessageDto,
 } from './chat.validator';
 import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import { UserDocument } from 'src/users/entities/user.entity';
-import { Server, Socket } from 'socket.io';
+import { Socket } from 'socket.io';
 
 @Injectable()
 export class ChatService {
@@ -42,15 +43,12 @@ export class ChatService {
     @Inject() private readonly UsersService: UsersService,
   ) { }
 
-  async addToStore(clientId, userId) {
+  addToStore(clientId, userId) {
     this.SocketStore.addTemp(userId, clientId);
     console.log(this.SocketStore.getTemp());
   }
 
-  async validateCreateConversation(
-    clientId: string,
-    data: CreateConversationDto,
-  ) {
+  validateCreateConversation(clientId: string, data: CreateConversationDto) {
     const { participants } = data;
     const userId = this.SocketStore.getUserFromSocket(clientId);
     if (!userId) throw new Error('Initiate socket connection');
@@ -82,8 +80,7 @@ export class ChatService {
   async createConversationIfNotExists(
     userId: string,
     allParticipants: string[],
-    allUserInfo: UserDocument[],
-  ) {
+  ): Promise<Types.ObjectId> {
     const conversationParticipants =
       await this.ConversationParticipantService.getPastConversation(
         allParticipants,
@@ -93,7 +90,6 @@ export class ChatService {
     const newConversation = await this.createNewConversation(
       userId,
       allParticipants,
-      allUserInfo,
     );
     return newConversation;
   }
@@ -101,8 +97,7 @@ export class ChatService {
   async createNewConversation(
     userId: string,
     allParticipants: string[],
-    allUserInfo: UserDocument[],
-  ) {
+  ): Promise<Types.ObjectId> {
     const userInfo = await this.UsersService.findWhere({ userId });
     const conversation = await this.ConversationsService.save({
       createdBy: userInfo[0]._id,
@@ -112,37 +107,54 @@ export class ChatService {
           : ConversationType.PRIVATE,
     });
 
+    return conversation._id;
+  }
+
+  async addParticipantsIfNotExists(
+    conversationId: Types.ObjectId,
+    allUserInfo: UserDocument[],
+  ) {
+    const participantsInfo =
+      await this.ConversationParticipantService.findWhere({
+        conversation: conversationId,
+      });
+    const newParticipantsUserInfo = allUserInfo.filter((userInfo) =>
+      participantsInfo.every(
+        (participantInfo) =>
+          participantInfo.user.toString() !== userInfo._id.toString(),
+      ),
+    );
     const conversationParticipant =
       await this.ConversationParticipantService.saveMany(
-        allUserInfo.map((participant) => ({
-          conversation: conversation._id,
+        newParticipantsUserInfo.map((participant) => ({
+          conversation: conversationId,
           user: participant._id,
         })),
       );
 
     // Update in conversation with participants
-    await this.ConversationsService.update(conversation.id, {
+    await this.ConversationsService.update(conversationId, {
       $addToSet: {
         participants: conversationParticipant,
       },
     });
-    return conversation._id;
   }
 
   async createConversation(clientId: string, data: CreateConversationDto) {
-    const { userId, allParticipants } = await this.validateCreateConversation(
+    const { userId, allParticipants } = this.validateCreateConversation(
       clientId,
       data,
     );
     const { allUserInfo } = await this.createUsersIfNotExists(allParticipants);
-    const createConversation = await this.createConversationIfNotExists(
+    const conversation = await this.createConversationIfNotExists(
       userId,
       allParticipants,
-      allUserInfo,
     );
+
+    await this.addParticipantsIfNotExists(conversation, allUserInfo);
     return {
       event: SocketEvents.CONVERSATION_INFO,
-      data: { conversationId: createConversation },
+      data: { conversationId: conversation },
     };
   }
 
@@ -376,6 +388,36 @@ export class ChatService {
         messageStatus: { $eq: MessageStatus.SENT },
       },
       { $set: { messageStatus: MessageStatus.DELIVERED } },
+    );
+  }
+
+  async seenMessage(clientId: string, data: seenMessageDto) {
+    const { conversationId } = data;
+    const { userId, conversation, participants } =
+      await this.validateSendMessage(clientId, conversationId);
+
+    // using the seen logic from the message service
+    const updatedMessage = await this.MessageService.seenMessage(
+      conversation.id,
+      userId,
+    );
+    await this.MessageService.changeMessageStatus(conversation.id, userId);
+
+    // const messages = await this.MessageService.getLastMessage(conversation.id);
+    if (!updatedMessage) return;
+
+    const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+      conversationId: conversationId,
+      messageId: updatedMessage.id,
+      group: conversation.participants.length > 2 ? true : false,
+      messageStatus: MessageStatus.SEEN,
+      seenBy: updatedMessage!.seenBy,
+    };
+
+    this.SocketService.emitToSocket(
+      SocketEvents.STATUS_UPDATE,
+      participants,
+      payload,
     );
   }
 }

@@ -37,48 +37,27 @@ export const seenMessageSchema = z.object({
 });
 export type seenMessageDto = z.infer<typeof seenMessageSchema>;
 
-export const addParticipantsSchema = (
-  UserModel: Model<UserDocument>,
-  ConversationModel: Model<ChatDocument>,
-) =>
-  z.object({
-    participants: z.array(z.coerce.string()),
-    conversationId: isValidObjectId(),
-  });
-export type addParticipantsDto = z.infer<
-  ReturnType<typeof addParticipantsSchema>
->;
+export const addParticipantsSchema = z.object({
+  participants: z.array(z.coerce.string()),
+  conversationId: isValidObjectId(),
+});
+export type addParticipantsDto = z.infer<typeof addParticipantsSchema>;
 
-export const leaveConversationSchema = (
-  ConversationModel: Model<ChatDocument>,
-) =>
-  z.object({
-    userId: z.string(),
-    conversationId: isValidObjectId(),
-  });
-export type leaveConversationDto = z.infer<
-  ReturnType<typeof leaveConversationSchema>
->;
+export const leaveConversationSchema = z.object({
+  userId: z.string(),
+  conversationId: isValidObjectId(),
+});
+export type leaveConversationDto = z.infer<typeof leaveConversationSchema>;
 
-export const removeParticipantSchema = (
-  ConversationModel: Model<ChatDocument>,
-) =>
-  z.object({
-    participantId: z.string(),
-    conversationId: isValidObjectId(),
-  });
-export type removeParticipantDto = z.infer<
-  ReturnType<typeof removeParticipantSchema>
->;
+export const removeParticipantSchema = z.object({
+  participantId: z.string(),
+  conversationId: isValidObjectId(),
+});
+export type removeParticipantDto = z.infer<typeof removeParticipantSchema>;
 
-export const renameConversationSchema = (
-  ConversationModel: Model<ChatDocument>,
-) =>
-  z.object({
-    name: z.string().min(1, 'Conversation name cannot be left empty'),
-    conversationId: isValidObjectId(),
-  });
+export const renameConversationSchema = z.object({
+  name: z.string().min(1, 'Conversation name cannot be left empty'),
+  conversationId: isValidObjectId(),
+});
 
-export type renameConversationDto = z.infer<
-  ReturnType<typeof renameConversationSchema>
->;
+export type renameConversationDto = z.infer<typeof renameConversationSchema>;
