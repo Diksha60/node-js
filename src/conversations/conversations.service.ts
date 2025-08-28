@@ -22,6 +22,9 @@ import {
 } from 'src/messages/entities/message.entity';
 import { WsException } from '@nestjs/websockets';
 import { User } from 'src/users/entities/user.entity';
+import { MinioService } from 'src/minio/minio.service';
+import { file } from 'zod';
+import { createReadStream } from 'fs';
 
 export interface ObjectId {
   _id: Types.ObjectId;
@@ -36,6 +39,7 @@ export type ConversationWithCreatedBy = Omit<
 @Injectable()
 export class ConversationsService extends BaseService<ChatDocument> {
   constructor(
+    private readonly minioService: MinioService,
     @InjectModel(Conversation.name)
     private readonly ConversationModel: Model<ChatDocument>,
     @Inject()
@@ -473,7 +477,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
   }
 
   // endpoint for getting all the media messages of a particular conversation
-  async sendMedia(conversationId: string, userId: string, files: string[]) {
+  async sendMedia(conversationId: string, userId: string, files: Express.Multer.File[]) {
 
     const conversation = await this.getRepository().findOne(
       { _id: new Types.ObjectId(conversationId) }
@@ -489,9 +493,16 @@ export class ConversationsService extends BaseService<ChatDocument> {
       throw new NotFoundException('No such user found')
     }
 
+    const uploadFiles = await Promise.all(
+      files.map(async (file) => {
+        const fileStream = createReadStream(file.path)
+
+        return await this.minioService.uploadFile(file.originalname, fileStream, file.mimetype)
+      })
+    )
+
     return {
-      message: "media uploaded",
-      data: files
+      data: uploadFiles
     }
   }
 }

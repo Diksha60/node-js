@@ -3,10 +3,10 @@ import {
   Param,
   Post,
   UnprocessableEntityException,
-  UploadedFiles,
-  UseInterceptors,
+  UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { createReadStream } from 'fs';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { ConversationsService } from 'src/conversations/conversations.service';
@@ -58,9 +58,7 @@ export class ChatController {
         throw new UnprocessableEntityException('File could not be uploaded');
       }
 
-      const paths = files.map(x => x.path)
-
-      const uploaded = await this.conversationService.sendMedia(conversationId, userId, paths)
+      const uploaded = await this.conversationService.sendMedia(conversationId, userId, files)
 
       return {
         message: "Media uploaded successfully",
