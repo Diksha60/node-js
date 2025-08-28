@@ -9,7 +9,9 @@ import { NextFunction } from 'express';
 export class TenantDatabaseMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     const tenantId =
-      req.headers['x-tenant-id']?.toString() ?? process.env.DEFAULT_DB;
+      req.headers['origin'] ??
+      req.headers['x-tenant-id']?.toString() ??
+      process.env.DEFAULT_DB;
 
     const allowedTenant = JSON.parse(process.env.ALLOWED_TENANT!);
     if (!allowedTenant.includes(tenantId))

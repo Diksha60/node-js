@@ -20,6 +20,7 @@ export class TenantDatabaseInterceptor implements NestInterceptor {
     const wsCtx = context.switchToWs();
     const client = wsCtx.getClient<Socket>();
     const tenantId =
+      client.handshake.headers['origin'] ??
       client.handshake.auth['x-tenant-id'] ??
       client.handshake.headers['x-tenant-id'] ??
       process.env.DEFAULT_DB;
