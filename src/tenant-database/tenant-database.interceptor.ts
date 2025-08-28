@@ -5,11 +5,9 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import {
-  ServiceInstances,
-  TenantServiceFactory,
-} from './tenant-database.service';
+import { TenantServiceFactory } from './tenant-database.service';
 import { Socket } from 'socket.io';
+import { WsException } from '@nestjs/websockets';
 
 @Injectable()
 export class TenantDatabaseInterceptor implements NestInterceptor {
@@ -24,6 +22,10 @@ export class TenantDatabaseInterceptor implements NestInterceptor {
     const tenantId =
       (client.handshake.auth['x-tenant-id'] as string) ??
       process.env.DEFAULT_DB;
+
+    const allowedTenant = JSON.parse(process.env.ALLOWED_TENANT!);
+    if (!allowedTenant.includes(tenantId))
+      throw new WsException('Invalid tenantId');
 
     const services =
       await this.tenantServiceFactory.getServicesForTenant(tenantId);
