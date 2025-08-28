@@ -6,6 +6,7 @@ export type ChatDocument = Conversation & Document<Types.ObjectId>;
 export enum ConversationType {
   GROUP = 'group',
   PRIVATE = 'private',
+  NOTE = 'note',
 }
 
 @Schema({ timestamps: true })
