@@ -22,13 +22,18 @@ export class TenantDatabaseInterceptor implements NestInterceptor {
     const tenantId =
       client.handshake.headers['origin']
         ?.replaceAll('http://', '')
-        .replaceAll('https://', '') ??
+        .replaceAll('https://', '')
+        .replaceAll('.', '') ??
       client.handshake.auth['x-tenant-id'] ??
       client.handshake.headers['x-tenant-id'] ??
       process.env.DEFAULT_DB;
 
     const allowedTenant = JSON.parse(process.env.ALLOWED_TENANT!).map(
-      (tenant) => tenant.replaceAll('http://', '').replaceAll('https://', ''),
+      (tenant) =>
+        tenant
+          .replaceAll('http://', '')
+          .replaceAll('https://', '')
+          .replaceAll('.', ''),
     );
     console.log('allowedTenant', allowedTenant);
     if (!allowedTenant.includes(tenantId))
