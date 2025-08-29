@@ -23,8 +23,8 @@ import {
 import { WsException } from '@nestjs/websockets';
 import { User } from 'src/users/entities/user.entity';
 import { MinioService } from 'src/minio/minio.service';
-import { file } from 'zod';
 import { createReadStream } from 'fs';
+import fs from 'fs'
 
 export interface ObjectId {
   _id: Types.ObjectId;
@@ -484,7 +484,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
   }
 
   // endpoint for getting all the media messages of a particular conversation
-  async sendMedia(conversationId: string, userId: string, files: Express.Multer.File[]) {
+  async uploadMediaFiles(conversationId: string, userId: string, files: Express.Multer.File[]) {
 
     const conversation = await this.getRepository().findOne(
       { _id: new Types.ObjectId(conversationId) }
@@ -505,6 +505,13 @@ export class ConversationsService extends BaseService<ChatDocument> {
         const fileStream = createReadStream(file.path)
 
         return await this.minioService.uploadFile(file.originalname, fileStream, file.mimetype)
+      })
+    )
+
+    // removing the file from the local directory after uploading it to the object store
+    await Promise.all(
+      files.map(file => {
+        fs.unlinkSync(file.path)
       })
     )
 

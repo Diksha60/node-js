@@ -236,44 +236,19 @@ export class ChatService {
     }
 
     const user = await this.UsersService.findWhere({ userId });
-    let messageInfo;
-
-    if (message && media?.length) {
-      // text + media
-      messageInfo = await this.MessageService.save({
-        conversation: new Types.ObjectId(conversation.id),
-        content: message,
-        media,
-        messageStatus: MessageStatus.SENT,
-        sender: new Types.ObjectId(user[0].id),
-        seenBy: [userId],
-        messageType: MessageTypes.MEDIA,
-      });
-    } else if (media?.length) {
-      // media only
-      messageInfo = await this.MessageService.save({
-        conversation: new Types.ObjectId(conversation.id),
-        media,
-        messageStatus: MessageStatus.SENT,
-        sender: new Types.ObjectId(user[0].id),
-        seenBy: [userId],
-        messageType: MessageTypes.MEDIA,
-      });
-    } else {
-      // text only
-      messageInfo = await this.MessageService.save({
-        conversation: new Types.ObjectId(conversation.id),
-        content: message,
-        messageStatus: MessageStatus.SENT,
-        sender: new Types.ObjectId(user[0].id),
-        seenBy: [userId],
-        messageType: MessageTypes.TEXT,
-      });
-    }
+    let messageInfo = await this.MessageService.save({
+      conversation: new Types.ObjectId(conversation.id),
+      ...(message ? { content: message } : {}),
+      ...(media?.length ? { media } : {}),
+      messageStatus: MessageStatus.SENT,
+      sender: new Types.ObjectId(user[0]._id),
+      seenBy: [userId],
+      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT
+    })
 
     await this.ConversationsService.update(conversation.id, {
       $set: {
-        lastMessage: message ?? `{${userId}} upload media`,
+        lastMessage: message ? message : `{${userId}} uploaded media`,
       },
     });
 
@@ -288,41 +263,23 @@ export class ChatService {
     participants: ConversationParticipantWithUser[],
     message: MessageDocument,
   ) {
+
     // If the user is in online "notify" that user with message
-    let payload: SocketPayloads[SocketEvents.MESSAGE];
-    if (message.messageType === 'media') {
-      payload = {
-        message: message.content,
-        media: message.media,
-        createdAt: message.createdAt,
-        new: conversation.lastMessage ? false : true,
-        group: conversation.participants.length > 2 ? true : false,
-        conversationId: conversation.id,
-        userId: userId,
-        messageType: MessageTypes.MEDIA,
-        createdBy: conversation.createdBy.userId,
-        participants: participants.map(
-          (participant) => participant.userDetail[0].userId,
-        ),
-      };
-
-    } else {
-      payload = {
-        message: message.content,
-        media: message.media,
-        createdAt: message.createdAt,
-        new: conversation.lastMessage ? false : true,
-        group: conversation.participants.length > 2 ? true : false,
-        conversationId: conversation.id,
-        userId: userId,
-        messageType: MessageTypes.TEXT,
-        createdBy: conversation.createdBy.userId,
-        participants: participants.map(
-          (participant) => participant.userDetail[0].userId,
-        ),
-      };
-
-    }
+    let payload: SocketPayloads[SocketEvents.MESSAGE] =
+    {
+      message: message.content,
+      media: message.media,
+      createdAt: message.createdAt,
+      new: conversation.lastMessage ? false : true,
+      group: conversation.participants.length > 2 ? true : false,
+      conversationId: conversation.id,
+      userId: userId,
+      messageType: message.messageType === 'media' ? MessageTypes.MEDIA : MessageTypes.TEXT,
+      createdBy: conversation.createdBy.userId,
+      participants: participants.map(
+        (participant) => participant.userDetail[0].userId,
+      ),
+    };
 
     const emittedSockets = this.SocketService.emitToFilteredSocket(
       SocketEvents.MESSAGE,

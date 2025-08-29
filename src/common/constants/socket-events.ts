@@ -60,7 +60,7 @@ export interface SocketPayloads {
     conversationId: string;
     userId: string;
     participants: string[];
-    messageType: MessageTypes.TEXT | MessageTypes.MEDIA;
+    messageType: MessageTypes
     createdBy: string;
   };
 }

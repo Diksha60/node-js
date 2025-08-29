@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ReadStream } from 'fs';
 import { Client } from 'minio';
 
 @Injectable()
