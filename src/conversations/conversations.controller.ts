@@ -1,38 +1,17 @@
 import {
   Controller,
   Get,
-  Post,
-  Body,
-  BadRequestException,
   Query,
   Param,
-  Patch,
+  DefaultValuePipe,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ConversationsService } from './conversations.service';
-import {
-  createConversationValidator,
-  updateConversationValidator,
-} from './conversation.validator';
 import { ApiQuery } from '@nestjs/swagger';
 
 @Controller('conversations')
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) {}
-
-  // @Post()
-  // async create(@Body() body: unknown): Promise<{ message: string; data: any }> {
-  //   const data = createConversationValidator.safeParse(body);
-  //
-  //   if (!data.success) {
-  //     throw new BadRequestException(data.error.format());
-  //   }
-  //
-  //   const conversation = await this.conversationsService.save(data.data);
-  //   return {
-  //     message: 'Chat created successfully',
-  //     data: conversation,
-  //   };
-  // }
+  constructor(private readonly conversationsService: ConversationsService) { }
 
   @Get(':id')
   @ApiQuery({
@@ -49,9 +28,9 @@ export class ConversationsController {
   })
   findAll(
     @Param('id') id: string,
-    @Query('page') page: string = '1',
-    @Query('limit') limit: string = '10',
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ) {
-    return this.conversationsService.fetchConversations(id, page, limit);
+    return this.conversationsService.fetchConversations(id, String(page), String(limit));
   }
 }
