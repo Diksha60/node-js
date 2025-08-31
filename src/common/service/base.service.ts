@@ -32,7 +32,7 @@ export class BaseService<T extends Document> {
   }
 
   async find(id: any) {
-    const result = await this.entity.findById(id);
+    const result = await this.entity.findById<T>(id);
     return result;
   }
 
