@@ -1,6 +1,7 @@
 import {
   MessageStatus,
   MessageTypes,
+  RepliedMessage,
 } from 'src/messages/entities/message.entity';
 
 export enum SocketEvents {
@@ -52,6 +53,7 @@ export interface SocketPayloads {
     data: any;
   };
   [SocketEvents.MESSAGE]: {
+    messageId: string;
     message: string;
     createdAt: any;
     new: boolean;
@@ -61,5 +63,6 @@ export interface SocketPayloads {
     participants: string[];
     messageType: MessageTypes.TEXT;
     createdBy: string;
+    repliedMessage?: RepliedMessage;
   };
 }

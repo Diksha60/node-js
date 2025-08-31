@@ -18,6 +18,7 @@ import {
   MessageDocument,
   MessageStatus,
   MessageTypes,
+  RepliedMessage,
 } from 'src/messages/entities/message.entity';
 import { MessageService } from 'src/messages/messages.service';
 import { UsersService } from 'src/users/users.service';
@@ -30,6 +31,10 @@ import {
 import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import { UserDocument } from 'src/users/entities/user.entity';
 import { Socket } from 'socket.io';
+
+type NonLogMessageDocument = Omit<MessageDocument, 'messageType'> & {
+  messageType: Exclude<MessageTypes, MessageTypes.LOG>;
+};
 
 @Injectable()
 export class ChatService {
@@ -159,19 +164,30 @@ export class ChatService {
   }
 
   async sendMessage(clientId: string, data: SendMessageDto) {
-    const { conversationId, message } = data;
-    const { userId, conversation, participants } =
-      await this.validateSendMessage(clientId, conversationId);
+    const { conversationId, message, replyMessageId } = data;
+    const { userId, conversation, participants, replyMessage } =
+      await this.validateSendMessage(clientId, conversationId, replyMessageId);
     const messageInfo = await this.createMessage(
       userId,
       conversation,
       participants,
       message,
+      replyMessage,
     );
-    await this.emitMessage(userId, conversation, participants, messageInfo);
+    await this.emitMessage(
+      userId,
+      conversation,
+      participants,
+      messageInfo,
+      replyMessage,
+    );
   }
 
-  async validateSendMessage(clientId: string, conversationId: string) {
+  async validateSendMessage(
+    clientId: string,
+    conversationId: string,
+    replyMessageId?: string,
+  ) {
     // Get userId from socket
     const userId = this.SocketStore.getUserFromSocket(clientId);
     if (!userId) throw new Error('Initiate socket connection');
@@ -193,10 +209,21 @@ export class ChatService {
     );
     if (!partOfConversation) throw new Error('Invalid conversation');
 
+    // ReplyId check if of same conversation
+    let replyMessage: NonLogMessageDocument | undefined;
+    if (replyMessageId) {
+      const message = await this.MessageService.find(replyMessageId);
+      if (!message || !message.conversation?.equals(conversation._id))
+        throw new Error('Invalid reply message');
+      if (message.messageType === MessageTypes.LOG)
+        throw new Error('Invalid reply message');
+      replyMessage = message as NonLogMessageDocument;
+    }
     return {
       userId,
       conversation,
       participants,
+      replyMessage,
     };
   }
 
@@ -205,6 +232,7 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
+    replyMessage?: RepliedMessage,
   ) {
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
@@ -238,6 +266,13 @@ export class ChatService {
       sender: new Types.ObjectId(user[0].id),
       seenBy: [userId],
       messageType: MessageTypes.TEXT,
+      ...(replyMessage && {
+        repliedMessage: {
+          _id: replyMessage._id,
+          content: replyMessage.content,
+          messageType: replyMessage.messageType,
+        },
+      }),
     });
     await this.ConversationsService.update(conversation.id, {
       $set: {
@@ -255,9 +290,12 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: MessageDocument,
+    repliedMessage?: RepliedMessage,
   ) {
+    console.log('repliedMessage', repliedMessage);
     // If the user is in online "notify" that user with message
     const payload: SocketPayloads[SocketEvents.MESSAGE] = {
+      messageId: message._id as unknown as string,
       message: message.content,
       createdAt: message.createdAt,
       new: conversation.lastMessage ? false : true,
@@ -269,6 +307,13 @@ export class ChatService {
       participants: participants.map(
         (participant) => participant.userDetail[0].userId,
       ),
+      ...(repliedMessage && {
+        repliedMessage: {
+          _id: repliedMessage._id,
+          content: repliedMessage?.content,
+          messageType: repliedMessage?.messageType,
+        },
+      }),
     };
 
     const emittedSockets = this.SocketService.emitToFilteredSocket(
