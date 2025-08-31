@@ -313,6 +313,7 @@ export class ChatService {
           _id: repliedMessage._id,
           content: repliedMessage?.content,
           messageType: repliedMessage?.messageType,
+          repliedBy: userId,
         },
       }),
     };

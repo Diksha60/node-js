@@ -63,6 +63,6 @@ export interface SocketPayloads {
     participants: string[];
     messageType: MessageTypes.TEXT;
     createdBy: string;
-    repliedMessage?: RepliedMessage;
+    repliedMessage?: RepliedMessage & { repliedBy: string };
   };
 }
