@@ -8,6 +8,7 @@ import { Observable } from 'rxjs';
 import { TenantServiceFactory } from './tenant-database.service';
 import { Socket } from 'socket.io';
 import { WsException } from '@nestjs/websockets';
+import sanitizeHtml from 'sanitize-html';
 
 @Injectable()
 export class TenantDatabaseInterceptor implements NestInterceptor {
@@ -35,10 +36,20 @@ export class TenantDatabaseInterceptor implements NestInterceptor {
           .replaceAll('https://', '')
           .replaceAll('.', ''),
     );
-    console.log('allowedTenant', allowedTenant);
     if (!allowedTenant.includes(tenantId))
       throw new WsException('Invalid tenantId');
 
+    const wsCtxData = wsCtx.getData();
+    if (wsCtxData && wsCtxData.message) {
+      wsCtxData.message = sanitizeHtml(wsCtxData.message, {
+        allowedTags: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'],
+        allowedAttributes: {
+          a: ['href'],
+        },
+        allowedSchemes: ['http', 'https'],
+        disallowedTagsMode: 'escape',
+      });
+    }
     const services =
       await this.tenantServiceFactory.getServicesForTenant(tenantId);
 
