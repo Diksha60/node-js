@@ -163,6 +163,24 @@ export class MessageService extends BaseService<MessageDocument> {
           },
         },
         {
+          $addFields: {
+            repliedMessage: {
+              $cond: {
+                if: { $ifNull: ['$repliedMessage', false] },
+                then: {
+                  $mergeObjects: [
+                    '$repliedMessage',
+                    {
+                      repliedBy: '$sender',
+                    },
+                  ],
+                },
+                else: '$repliedMessage',
+              },
+            },
+          },
+        },
+        {
           $unset: 'userId',
         },
         {
