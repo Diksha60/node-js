@@ -109,7 +109,9 @@ export class ChatService {
       conversationType:
         allParticipants.length > 2
           ? ConversationType.GROUP
-          : ConversationType.PRIVATE,
+          : allParticipants.length <= 1
+            ? ConversationType.NOTE
+            : ConversationType.PRIVATE,
     });
 
     return conversation._id;
@@ -250,10 +252,9 @@ export class ChatService {
         seenBy: [...lastMessage?.seenBy, userId],
       };
 
-      this.SocketService.emitToFilteredSocket(
+      this.SocketService.emitToSocket(
         SocketEvents.STATUS_UPDATE,
         participants,
-        userId,
         payload,
       );
     }
@@ -411,5 +412,23 @@ export class ChatService {
       participants,
       payload,
     );
+  }
+
+  async createSelfNote(clientId: string) {
+    const userId = this.SocketStore.getUserFromSocket(clientId);
+    if (!userId) throw new Error('Initiate socket connection');
+
+    const userInfo = (await this.UsersService.findWhere({ userId }))[0];
+    if (!userInfo) throw new Error('User not found');
+
+    const conversation = await this.createConversationIfNotExists(userId, [
+      userId,
+    ]);
+
+    await this.addParticipantsIfNotExists(conversation, [userInfo]);
+    return {
+      event: SocketEvents.CONVERSATION_INFO,
+      data: { conversationId: conversation },
+    };
   }
 }

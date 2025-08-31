@@ -188,6 +188,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
             updatedAt: -1,
             unreadCount: 1,
             createdBy: '$createdBy.userId',
+            conversationType: '$conversationType',
             group: {
               $cond: {
                 if: { $eq: ['$conversationType', ConversationType.GROUP] },
