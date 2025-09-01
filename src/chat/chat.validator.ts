@@ -28,7 +28,8 @@ export const sendMessageSchema = z
   .object({
     conversationId: isValidObjectId(),
     message: z.string(),
-    media: z.array(z.string()).optional()
+    media: z.array(z.string()).optional(),
+    replyMessageId: isValidObjectId().optional()
   })
 export type SendMessageDto = z.infer<typeof sendMessageSchema>;
 

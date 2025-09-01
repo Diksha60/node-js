@@ -11,12 +11,17 @@ export class TenantDatabaseMiddleware implements NestMiddleware {
     const tenantId =
       req.headers['origin']
         ?.replaceAll('http://', '')
-        .replaceAll('https://', '') ??
+        .replaceAll('https://', '')
+        .replaceAll('.', '') ??
       req.headers['x-tenant-id']?.toString() ??
       process.env.DEFAULT_DB;
 
     const allowedTenant = JSON.parse(process.env.ALLOWED_TENANT!).map(
-      (tenant) => tenant.replaceAll('http://', '').replaceAll('https://', ''),
+      (tenant) =>
+        tenant
+          .replaceAll('http://', '')
+          .replaceAll('https://', '')
+          .replaceAll('.', ''),
     );
     if (!allowedTenant.includes(tenantId))
       throw new UnauthorizedException('Invalid tenantId');

@@ -13,6 +13,13 @@ export enum MessageTypes {
   MEDIA = 'media',
 }
 
+export interface RepliedMessage {
+  _id: Types.ObjectId;
+  content: string;
+  messageType: Exclude<MessageTypes, MessageTypes.LOG>;
+  repliedTo: Types.ObjectId;
+  repliedBy: Types.ObjectId;
+}
 export type MessageDocument = Message &
   Document<Types.ObjectId> & {
     createdAt: Date;
@@ -41,6 +48,9 @@ export class Message {
 
   @Prop({ default: MessageTypes.TEXT })
   messageType: MessageTypes;
+
+  @Prop({ type: Object, required: false })
+  repliedMessage: RepliedMessage;
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);

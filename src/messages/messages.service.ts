@@ -13,12 +13,14 @@ import { ConversationParticipantService } from 'src/conversation-participant/con
 import { ObjectId } from 'src/conversations/conversations.service';
 import { MinioService } from 'src/minio/minio.service';
 import { string } from 'zod';
+import { User, UserDocument } from 'src/users/entities/user.entity';
 
 export type LastMessage = Message &
   ObjectId & {
     createdAt: Date;
     updatedAt: Date;
   };
+export type MessageWithSender = MessageDocument & { sender: UserDocument };
 @Injectable()
 export class MessageService extends BaseService<MessageDocument> {
   constructor(
@@ -81,9 +83,36 @@ export class MessageService extends BaseService<MessageDocument> {
           },
         },
         {
+          $lookup: {
+            from: 'users',
+            localField: 'repliedMessage.repliedTo',
+            foreignField: '_id',
+            as: 'repliedTo',
+          },
+        },
+        {
           $addFields: {
             sender: {
               $arrayElemAt: ['$userId.userId', 0],
+            },
+          },
+        },
+        {
+          $addFields: {
+            repliedMessage: {
+              $cond: {
+                if: { $ifNull: ['$repliedMessage', false] },
+                then: {
+                  $mergeObjects: [
+                    '$repliedMessage',
+                    {
+                      repliedBy: '$sender',
+                      repliedTo: { $arrayElemAt: ['$repliedTo.userId', 0] },
+                    },
+                  ],
+                },
+                else: '$repliedMessage',
+              },
             },
           },
         },
@@ -99,10 +128,9 @@ export class MessageService extends BaseService<MessageDocument> {
         {
           $limit: limitNum,
         },
-        { $project: { conversation: 0 } },
+        { $project: { conversation: 0, repliedTo: 0 } },
       ])
       .exec();
-    //TODO: Later take the conversationInfo from the validator rule
     const conversationInfo =
       await this.ConversationService.find(conversationId);
     const group = conversationInfo!.participants.length > 2;
@@ -335,4 +363,21 @@ export class MessageService extends BaseService<MessageDocument> {
     };
   }
 
+
+  async getWithSender(messageId: string): Promise<MessageWithSender> {
+    return (
+      await this.getRepository().aggregate<MessageWithSender>([
+        { $match: { _id: new Types.ObjectId(messageId) } },
+        {
+          $lookup: {
+            from: 'users',
+            foreignField: '_id',
+            localField: 'sender',
+            as: 'sender',
+          },
+        },
+        { $unwind: '$sender' },
+      ])
+    )[0];
+  }
 }

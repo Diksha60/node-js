@@ -8,6 +8,7 @@ import { Observable } from 'rxjs';
 import { TenantServiceFactory } from './tenant-database.service';
 import { Socket } from 'socket.io';
 import { WsException } from '@nestjs/websockets';
+import sanitizeHtml from 'sanitize-html';
 
 @Injectable()
 export class TenantDatabaseInterceptor implements NestInterceptor {
@@ -22,18 +23,33 @@ export class TenantDatabaseInterceptor implements NestInterceptor {
     const tenantId =
       client.handshake.headers['origin']
         ?.replaceAll('http://', '')
-        .replaceAll('https://', '') ??
+        .replaceAll('https://', '')
+        .replaceAll('.', '') ??
       client.handshake.auth['x-tenant-id'] ??
       client.handshake.headers['x-tenant-id'] ??
       process.env.DEFAULT_DB;
 
     const allowedTenant = JSON.parse(process.env.ALLOWED_TENANT!).map(
-      (tenant) => tenant.replaceAll('http://', '').replaceAll('https://', ''),
+      (tenant) =>
+        tenant
+          .replaceAll('http://', '')
+          .replaceAll('https://', '')
+          .replaceAll('.', ''),
     );
-    console.log('allowedTenant', allowedTenant);
     if (!allowedTenant.includes(tenantId))
       throw new WsException('Invalid tenantId');
 
+    const wsCtxData = wsCtx.getData();
+    if (wsCtxData && wsCtxData.message) {
+      wsCtxData.message = sanitizeHtml(wsCtxData.message, {
+        allowedTags: ['b', 'i', 'em', 'strong', 'a', 'br', 'p'],
+        allowedAttributes: {
+          a: ['href'],
+        },
+        allowedSchemes: ['http', 'https'],
+        disallowedTagsMode: 'escape',
+      });
+    }
     const services =
       await this.tenantServiceFactory.getServicesForTenant(tenantId);
 

@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import {
   ConnectedSocket,
   MessageBody,
@@ -11,7 +8,6 @@ import {
   WsException,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Types } from 'mongoose';
 import { UseFilters, UseInterceptors } from '@nestjs/common';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation/zod-validation.pipe';
 import {
@@ -28,16 +24,7 @@ import type {
 } from './chat.validator';
 import { SocketExceptionFilter } from 'src/common/helpers/handlers/socket.filter';
 import { CustomLogger } from 'src/config/custom.logger';
-import {
-  MessageStatus,
-  MessageTypes,
-} from 'src/messages/entities/message.entity';
-import {
-  SocketEvents,
-  SocketPayloads,
-} from 'src/common/constants/socket-events';
 import { TenantDatabaseInterceptor } from 'src/tenant-database/tenant-database.interceptor';
-import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import { ServiceInstances } from 'src/tenant-database/tenant-database.service';
 
 const logger = new CustomLogger('Chat Gateway');
@@ -128,5 +115,11 @@ export class ChatGateway implements OnGatewayDisconnect {
   ) {
     const { ChatService } = client.data.tenantServices as ServiceInstances;
     return await ChatService.seenMessage(client.id, data);
+  }
+
+  @SubscribeMessage('createSelfNote')
+  async createNote(@ConnectedSocket() client: Socket) {
+    const { ChatService } = client.data.tenantServices as ServiceInstances;
+    return await ChatService.createSelfNote(client.id);
   }
 }
