@@ -18,7 +18,6 @@ import {
   MessageDocument,
   MessageStatus,
   MessageTypes,
-  RepliedMessage,
 } from 'src/messages/entities/message.entity';
 import { MessageService } from 'src/messages/messages.service';
 import { UsersService } from 'src/users/users.service';
@@ -34,6 +33,7 @@ import { Socket } from 'socket.io';
 
 type NonLogMessageDocument = Omit<MessageDocument, 'messageType'> & {
   messageType: Exclude<MessageTypes, MessageTypes.LOG>;
+  sender: UserDocument;
 };
 
 @Injectable()
@@ -166,9 +166,16 @@ export class ChatService {
   }
 
   async sendMessage(clientId: string, data: SendMessageDto) {
+    const userId = this.SocketStore.getUserFromSocket(clientId);
+    if (!userId) throw new Error('Initiate socket connection');
+
     const { conversationId, message, replyMessageId } = data;
-    const { userId, conversation, participants, replyMessage } =
-      await this.validateSendMessage(clientId, conversationId, replyMessageId);
+    const { conversation, participants, replyMessage } =
+      await this.validateUserPartOfConversation(
+        userId,
+        conversationId,
+        replyMessageId,
+      );
     const messageInfo = await this.createMessage(
       userId,
       conversation,
@@ -185,14 +192,13 @@ export class ChatService {
     );
   }
 
-  async validateSendMessage(
-    clientId: string,
+  async validateUserPartOfConversation(
+    userId: string,
     conversationId: string,
     replyMessageId?: string,
   ) {
-    // Get userId from socket
-    const userId = this.SocketStore.getUserFromSocket(clientId);
-    if (!userId) throw new Error('Initiate socket connection');
+    const user = await this.UsersService.getByUserId(userId);
+    if (!user) throw new Error('Invalid user');
 
     // Check If conversationId exists
     const conversation =
@@ -214,7 +220,8 @@ export class ChatService {
     // ReplyId check if of same conversation
     let replyMessage: NonLogMessageDocument | undefined;
     if (replyMessageId) {
-      const message = await this.MessageService.find(replyMessageId);
+      // const message = await this.MessageService.find(replyMessageId);
+      const message = await this.MessageService.getWithSender(replyMessageId);
       if (!message || !message.conversation?.equals(conversation._id))
         throw new Error('Invalid reply message');
       if (message.messageType === MessageTypes.LOG)
@@ -222,7 +229,7 @@ export class ChatService {
       replyMessage = message as NonLogMessageDocument;
     }
     return {
-      userId,
+      user,
       conversation,
       participants,
       replyMessage,
@@ -234,7 +241,7 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
-    replyMessage?: RepliedMessage,
+    replyMessage?: NonLogMessageDocument,
   ) {
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
@@ -272,6 +279,8 @@ export class ChatService {
           _id: replyMessage._id,
           content: replyMessage.content,
           messageType: replyMessage.messageType,
+          repliedTo: replyMessage.sender._id,
+          repliedBy: new Types.ObjectId(user[0].id),
         },
       }),
     });
@@ -291,9 +300,8 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: MessageDocument,
-    repliedMessage?: RepliedMessage,
+    repliedMessage?: NonLogMessageDocument,
   ) {
-    console.log('repliedMessage', repliedMessage);
     // If the user is in online "notify" that user with message
     const payload: SocketPayloads[SocketEvents.MESSAGE] = {
       messageId: message._id as unknown as string,
@@ -310,10 +318,11 @@ export class ChatService {
       ),
       ...(repliedMessage && {
         repliedMessage: {
-          _id: repliedMessage._id,
-          content: repliedMessage?.content,
-          messageType: repliedMessage?.messageType,
+          _id: repliedMessage._id as unknown as string,
+          content: repliedMessage.content,
+          messageType: repliedMessage.messageType,
           repliedBy: userId,
+          repliedTo: repliedMessage.sender.userId,
         },
       }),
     };
@@ -385,9 +394,12 @@ export class ChatService {
   }
 
   async seenMessage(clientId: string, data: seenMessageDto) {
+    const userId = this.SocketStore.getUserFromSocket(clientId);
+    if (!userId) throw new Error('Initiate socket connection');
+
     const { conversationId } = data;
-    const { userId, conversation, participants } =
-      await this.validateSendMessage(clientId, conversationId);
+    const { conversation, participants } =
+      await this.validateUserPartOfConversation(userId, conversationId);
 
     // using the seen logic from the message service
     const updatedMessage = await this.MessageService.seenMessage(

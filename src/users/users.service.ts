@@ -30,4 +30,8 @@ export class UsersService extends BaseService<UserDocument> {
 
     return newUserInfo;
   }
+
+  async getByUserId(userId: string) {
+    return (await this.findWhere({ userId }))[0];
+  }
 }

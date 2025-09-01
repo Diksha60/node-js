@@ -10,12 +10,14 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ConversationsService } from 'src/conversations/conversations.service';
 import { ConversationParticipantService } from 'src/conversation-participant/conversation-participant.service';
 import { ObjectId } from 'src/conversations/conversations.service';
+import { User, UserDocument } from 'src/users/entities/user.entity';
 
 export type LastMessage = Message &
   ObjectId & {
     createdAt: Date;
     updatedAt: Date;
   };
+export type MessageWithSender = MessageDocument & { sender: UserDocument };
 @Injectable()
 export class MessageService extends BaseService<MessageDocument> {
   constructor(
@@ -156,6 +158,14 @@ export class MessageService extends BaseService<MessageDocument> {
           },
         },
         {
+          $lookup: {
+            from: 'users',
+            localField: 'repliedMessage.repliedTo',
+            foreignField: '_id',
+            as: 'repliedTo',
+          },
+        },
+        {
           $addFields: {
             sender: {
               $arrayElemAt: ['$userId.userId', 0],
@@ -172,6 +182,7 @@ export class MessageService extends BaseService<MessageDocument> {
                     '$repliedMessage',
                     {
                       repliedBy: '$sender',
+                      repliedTo: { $arrayElemAt: ['$repliedTo.userId', 0] },
                     },
                   ],
                 },
@@ -192,7 +203,7 @@ export class MessageService extends BaseService<MessageDocument> {
         {
           $limit: limitNum,
         },
-        { $project: { conversation: 0 } },
+        { $project: { conversation: 0, repliedTo: 0 } },
       ])
       .exec();
     const conversationInfo =
@@ -348,5 +359,22 @@ export class MessageService extends BaseService<MessageDocument> {
       { $unwind: '$user' },
     ]);
     return latestMessages;
+  }
+
+  async getWithSender(messageId: string): Promise<MessageWithSender> {
+    return (
+      await this.getRepository().aggregate<MessageWithSender>([
+        { $match: { _id: new Types.ObjectId(messageId) } },
+        {
+          $lookup: {
+            from: 'users',
+            foreignField: '_id',
+            localField: 'sender',
+            as: 'sender',
+          },
+        },
+        { $unwind: '$sender' },
+      ])
+    )[0];
   }
 }

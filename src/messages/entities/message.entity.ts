@@ -17,6 +17,8 @@ export interface RepliedMessage {
   _id: Types.ObjectId;
   content: string;
   messageType: Exclude<MessageTypes, MessageTypes.LOG>;
+  repliedTo: Types.ObjectId;
+  repliedBy: Types.ObjectId;
 }
 export type MessageDocument = Message &
   Document<Types.ObjectId> & {
