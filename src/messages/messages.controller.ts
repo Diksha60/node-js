@@ -1,5 +1,4 @@
 import {
-  createMessageValidator,
   fetchMessageValidator,
 } from './message.validator';
 import { MessageService } from './messages.service';
@@ -78,5 +77,28 @@ export class MessagesController {
     return {
       message: 'All four collection dropped successfully',
     };
+  }
+
+  @Get('/media/:conversationId')
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    example: '1',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    example: '10',
+    description: 'Number of data to be fetched',
+  })
+  async fetchMediaMessage(
+    @Param('conversationId') conversationId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number
+  ) {
+
+    return this.messagesService.getMediaMessages(conversationId, page, limit)
+
   }
 }

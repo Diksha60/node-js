@@ -1,4 +1,4 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { BaseService } from 'src/common/service/base.service';
 import {
@@ -11,6 +11,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ConversationsService } from 'src/conversations/conversations.service';
 import { ConversationParticipantService } from 'src/conversation-participant/conversation-participant.service';
 import { ObjectId } from 'src/conversations/conversations.service';
+import { MinioService } from 'src/minio/minio.service';
+import { string } from 'zod';
 
 export type LastMessage = Message &
   ObjectId & {
@@ -26,6 +28,8 @@ export class MessageService extends BaseService<MessageDocument> {
     private readonly ConversationService: ConversationsService,
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
+    @Inject()
+    private readonly MinioService: MinioService
   ) {
     super(MessageModel);
   }
@@ -102,11 +106,30 @@ export class MessageService extends BaseService<MessageDocument> {
     const conversationInfo =
       await this.ConversationService.find(conversationId);
     const group = conversationInfo!.participants.length > 2;
+
+    const messages = await Promise.all(
+
+      newData.map(async (msg) => {
+        if (msg.media && msg.media.length !== 0) {
+          try {
+            const presignedUrl = await Promise.all(
+              msg.media.map((element) => this.MinioService.getPresignedUrl(element))
+            )
+            return { ...msg, media: presignedUrl }
+          } catch (error) {
+            new InternalServerErrorException("Failed to assign a presigned url")
+            return { ...msg }
+          }
+        }
+        return msg
+      })
+    )
+
     return {
       message: 'Messages fetched',
       data: {
         conversation: conversationId,
-        messages: newData.map((data) => ({ ...data, group })),
+        messages: messages.map((data) => ({ ...data, group })),
       },
       pagination: {
         totalCount,
@@ -254,34 +277,62 @@ export class MessageService extends BaseService<MessageDocument> {
     return latestMessages;
   }
 
-  async getMediaMessages(conversationId: string) {
-    const messageMessage = await this.getRepository().aggregate([
-      {
-        $match: {
-          conversation: new Types.ObjectId(conversationId),
-          messageType: MessageTypes.MEDIA
+  // this is the endpoint to get all the media messages of a conversation
+  async getMediaMessages(conversationId: string, page?: number, limit?: number) {
+    const pageNum = page ?? 1;
+    const limitNum = limit ?? 10;
+    const offset = (pageNum - 1) * limitNum;
 
+    const facetResult = await this.getRepository()
+      .aggregate([
+        {
+          $match: {
+            conversation: new Types.ObjectId(conversationId),
+            messageType: MessageTypes.MEDIA,
+          },
+        },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [
+              { $sort: { createdAt: -1 } },
+              { $skip: offset },
+              { $limit: limitNum },
+              { $project: { media: 1, _id: 0 } }, // return only media field (array of keys)
+            ],
+          },
+        },
+      ])
+      .exec();
+
+    const totalCount = facetResult[0]?.metadata[0]?.total || 0;
+    const totalPages = Math.ceil(totalCount / limitNum);
+
+    const messages = await Promise.all(
+      facetResult[0]?.data.map(async (doc: any) => {
+        if (Array.isArray(doc.media) && doc.media.length > 0) {
+          const presignedUrls = await Promise.all(
+            doc.media.map((objKey: string) =>
+              this.MinioService.getPresignedUrl(objKey),
+            ),
+          );
+          return presignedUrls;
         }
-      },
-      {
-        $sort: {
-          createdAt: -1
-        }
-      },
-      {
-        $project: { conversation: 0 }
-      }
-    ])
+        return [];
+      }) || [],
+    );
 
     return {
-      message: 'Media message fetched successfully',
+      message: "Media message fetched successfully",
       data: {
         conversation: conversationId,
-        messages: messageMessage.flatMap((data: any) =>
-          Array.isArray(data?.content)
-            ? data.content.map((file: any) => file.path) : []
-        )
-      }
-    }
+        media: messages.flat(),
+        totalCount,
+        totalPages,
+        page: pageNum,
+        limit: limitNum,
+      },
+    };
   }
+
 }

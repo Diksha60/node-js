@@ -25,8 +25,7 @@ export class ChatController {
         destination: './upload',
         filename: (req, file, callback) => {
           const uniqueSuffix =
-            Date.now() + '-' + Math.round(Math.random() * 1e9);
-          callback(null, uniqueSuffix + extname(file.originalname));
+            Date.now() + '-' + Math.round(Math.random() * 1e9); callback(null, uniqueSuffix + extname(file.originalname));
         },
       }),
       fileFilter(req, file, callback) {
