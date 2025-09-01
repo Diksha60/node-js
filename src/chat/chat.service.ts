@@ -318,13 +318,12 @@ export class ChatService {
       }),
     };
 
-    const emittedSockets = this.SocketService.emitToFilteredSocket(
+    const emittedSockets = this.SocketService.emitToSocket(
       SocketEvents.MESSAGE,
       participants,
-      userId,
       payload,
     );
-    if (emittedSockets <= 0) return;
+    if (emittedSockets <= 1) return;
     await this.deliverStatusUpdate(message, conversation, participants);
   }
 
