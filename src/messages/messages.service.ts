@@ -1,15 +1,18 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { BaseService } from 'src/common/service/base.service';
 import {
   MessageDocument,
   Message,
   MessageStatus,
+  MessageTypes,
 } from './entities/message.entity';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConversationsService } from 'src/conversations/conversations.service';
 import { ConversationParticipantService } from 'src/conversation-participant/conversation-participant.service';
 import { ObjectId } from 'src/conversations/conversations.service';
+import { MinioService } from 'src/minio/minio.service';
+import { string } from 'zod';
 import { User, UserDocument } from 'src/users/entities/user.entity';
 
 export type LastMessage = Message &
@@ -27,89 +30,11 @@ export class MessageService extends BaseService<MessageDocument> {
     private readonly ConversationService: ConversationsService,
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
+    @Inject()
+    private readonly MinioService: MinioService
   ) {
     super(MessageModel);
   }
-
-  /* async createMessage(
-    @Body()
-    body: {
-      senderId: string;
-      recieverId: string;
-      content: string;
-      conversationId?: string;
-      messageStatus?: string;
-    },
-  ) {
-    let { senderId, recieverId, content, conversationId } = body;
-
-    const conversationExists =
-      await this.ConversationService.find(conversationId);
-
-    if (!conversationExists || conversationExists === null) {
-      const newConv = await this.ConversationService.save({
-        // participants: [],
-        lastMessage: content,
-      });
-      conversationId = newConv._id as unknown as string;
-    } else {
-      conversationId = conversationExists._id as unknown as string;
-    }
-
-    const senderParticipant =
-      await this.ConversationParticipantService.getRepository().findOneAndUpdate(
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(senderId),
-        },
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(senderId),
-        },
-        { upsert: true, new: true },
-      );
-
-    const receiverParticipant =
-      await this.ConversationParticipantService.getRepository().findOneAndUpdate(
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(recieverId),
-        },
-        {
-          conversation: new Types.ObjectId(conversationId),
-          user: new Types.ObjectId(recieverId),
-        },
-        { upsert: true, new: true },
-      );
-
-    const conversationParticipant = [senderParticipant, receiverParticipant];
-    const participantsIds = conversationParticipant.map((p) => p._id);
-
-    await this.ConversationService.getRepository()
-      .findByIdAndUpdate(
-        new Types.ObjectId(conversationId),
-        {
-          $addToSet: {
-            participants: { $each: participantsIds },
-          },
-          $set: { lastMessage: content },
-        },
-        { new: true },
-      )
-      .exec();
-
-    const newMessage = await this.save({
-      sender: new Types.ObjectId(senderId),
-      content: content,
-      conversation: new Types.ObjectId(conversationId),
-      messageStatus: MessageStatus.SENT,
-    });
-
-    return {
-      message: 'Message created successfully',
-      data: newMessage,
-    };
-  } */
 
   async fetchMessages(conversationId: string, page?: string, limit?: string) {
     const pageNum = page ? parseInt(page, 10) : 1;
@@ -209,11 +134,30 @@ export class MessageService extends BaseService<MessageDocument> {
     const conversationInfo =
       await this.ConversationService.find(conversationId);
     const group = conversationInfo!.participants.length > 2;
+
+    const messages = await Promise.all(
+
+      newData.map(async (msg) => {
+        if (msg.media && msg.media.length !== 0) {
+          try {
+            const presignedUrl = await Promise.all(
+              msg.media.map((element) => this.MinioService.getPresignedUrl(element))
+            )
+            return { ...msg, media: presignedUrl }
+          } catch (error) {
+            new InternalServerErrorException("Failed to assign a presigned url")
+            return { ...msg }
+          }
+        }
+        return msg
+      })
+    )
+
     return {
       message: 'Messages fetched',
       data: {
         conversation: conversationId,
-        messages: newData.map((data) => ({ ...data, group })),
+        messages: messages.map((data) => ({ ...data, group })),
       },
       pagination: {
         totalCount,
@@ -360,6 +304,65 @@ export class MessageService extends BaseService<MessageDocument> {
     ]);
     return latestMessages;
   }
+
+  // this is the endpoint to get all the media messages of a conversation
+  async getMediaMessages(conversationId: string, page?: number, limit?: number) {
+    const pageNum = page ?? 1;
+    const limitNum = limit ?? 10;
+    const offset = (pageNum - 1) * limitNum;
+
+    const facetResult = await this.getRepository()
+      .aggregate([
+        {
+          $match: {
+            conversation: new Types.ObjectId(conversationId),
+            messageType: MessageTypes.MEDIA,
+          },
+        },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [
+              { $sort: { createdAt: -1 } },
+              { $skip: offset },
+              { $limit: limitNum },
+              { $project: { media: 1, _id: 0 } }, // return only media field (array of keys)
+            ],
+          },
+        },
+      ])
+      .exec();
+
+    const totalCount = facetResult[0]?.metadata[0]?.total || 0;
+    const totalPages = Math.ceil(totalCount / limitNum);
+
+    const messages = await Promise.all(
+      facetResult[0]?.data.map(async (doc: any) => {
+        if (Array.isArray(doc.media) && doc.media.length > 0) {
+          const presignedUrls = await Promise.all(
+            doc.media.map((objKey: string) =>
+              this.MinioService.getPresignedUrl(objKey),
+            ),
+          );
+          return presignedUrls;
+        }
+        return [];
+      }) || [],
+    );
+
+    return {
+      message: "Media message fetched successfully",
+      data: {
+        conversation: conversationId,
+        media: messages.flat(),
+        totalCount,
+        totalPages,
+        page: pageNum,
+        limit: limitNum,
+      },
+    };
+  }
+
 
   async getWithSender(messageId: string): Promise<MessageWithSender> {
     return (

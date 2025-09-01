@@ -12,6 +12,7 @@ import { ConversationParticipantModule } from 'src/conversation-participant/conv
 import { MessagesModule } from 'src/messages/messages.module';
 import { ConversationsGateway } from './conversations.gateway';
 import { SocketModule } from 'src/common/socket/socket.module';
+import { MinioModule } from 'src/minio/minio.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { SocketModule } from 'src/common/socket/socket.module';
     ConversationParticipantModule,
     forwardRef(() => MessagesModule),
     SocketModule,
+    MinioModule
   ],
   controllers: [ConversationsController],
   providers: [
@@ -41,4 +43,4 @@ import { SocketModule } from 'src/common/socket/socket.module';
   ],
   exports: [ConversationsService],
 })
-export class ConversationsModule {}
+export class ConversationsModule { }

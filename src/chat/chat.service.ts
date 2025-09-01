@@ -46,7 +46,7 @@ export class ChatService {
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
     @Inject() private readonly UsersService: UsersService,
-  ) {}
+  ) { }
 
   addToStore(clientId, userId) {
     this.SocketStore.addTemp(userId, clientId);
@@ -169,7 +169,8 @@ export class ChatService {
     const userId = this.SocketStore.getUserFromSocket(clientId);
     if (!userId) throw new Error('Initiate socket connection');
 
-    const { conversationId, message, replyMessageId } = data;
+    const { conversationId, message, replyMessageId, media } = data;
+
     const { conversation, participants, replyMessage } =
       await this.validateUserPartOfConversation(
         userId,
@@ -181,7 +182,8 @@ export class ChatService {
       conversation,
       participants,
       message,
-      replyMessage,
+      media,
+      replyMessage
     );
     await this.emitMessage(
       userId,
@@ -241,8 +243,10 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
+    media?: string[]
     replyMessage?: NonLogMessageDocument,
   ) {
+
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
       conversation.id,
@@ -267,13 +271,14 @@ export class ChatService {
     }
 
     const user = await this.UsersService.findWhere({ userId });
-    const messageInfo = await this.MessageService.save({
+    let messageInfo = await this.MessageService.save({
       conversation: new Types.ObjectId(conversation.id),
-      content: message, // Crypt
+      ...(message ? { content: message } : {}),
+      ...(media?.length ? { media } : {}),
       messageStatus: MessageStatus.SENT,
-      sender: new Types.ObjectId(user[0].id),
+      sender: new Types.ObjectId(user[0]._id),
       seenBy: [userId],
-      messageType: MessageTypes.TEXT,
+      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT
       ...(replyMessage && {
         repliedMessage: {
           _id: replyMessage._id,
@@ -283,10 +288,11 @@ export class ChatService {
           repliedBy: new Types.ObjectId(user[0].id),
         },
       }),
-    });
+    })
+
     await this.ConversationsService.update(conversation.id, {
       $set: {
-        lastMessage: message,
+        lastMessage: message ? message : `{${userId}} uploaded media`,
       },
     });
 
@@ -302,16 +308,18 @@ export class ChatService {
     message: MessageDocument,
     repliedMessage?: NonLogMessageDocument,
   ) {
+
     // If the user is in online "notify" that user with message
     const payload: SocketPayloads[SocketEvents.MESSAGE] = {
       messageId: message._id as unknown as string,
       message: message.content,
+      media: message.media,
       createdAt: message.createdAt,
       new: conversation.lastMessage ? false : true,
       group: conversation.participants.length > 2 ? true : false,
       conversationId: conversation.id,
       userId: userId,
-      messageType: MessageTypes.TEXT,
+      messageType: message.messageType === 'media' ? MessageTypes.MEDIA : MessageTypes.TEXT,
       createdBy: conversation.createdBy.userId,
       participants: participants.map(
         (participant) => participant.userDetail[0].userId,

@@ -34,8 +34,11 @@ export class Message {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   sender: Types.ObjectId;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   content: string;
+
+  @Prop({ required: false })
+  media: string[]
 
   @Prop({ required: true, enum: MessageStatus })
   messageStatus: MessageStatus;

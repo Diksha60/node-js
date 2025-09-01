@@ -7,6 +7,7 @@ import { MessagesModule } from 'src/messages/messages.module';
 import { UsersModule } from 'src/users/users.module';
 import { SocketModule } from 'src/common/socket/socket.module';
 import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module';
+import { ChatController } from './chat.controller';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module
     MessagesModule,
     UsersModule,
   ],
+  controllers: [ChatController],
   providers: [ChatGateway, ChatService],
 })
-export class ChatModule {}
+export class ChatModule { }

@@ -24,11 +24,13 @@ export const createConversationSchema = z
   .required();
 export type CreateConversationDto = z.infer<typeof createConversationSchema>;
 
-export const sendMessageSchema = z.object({
-  conversationId: isValidObjectId(),
-  message: z.string(),
-  replyMessageId: isValidObjectId().optional(),
-});
+export const sendMessageSchema = z
+  .object({
+    conversationId: isValidObjectId(),
+    message: z.string(),
+    media: z.array(z.string()).optional(),
+    replyMessageId: isValidObjectId().optional()
+  })
 export type SendMessageDto = z.infer<typeof sendMessageSchema>;
 
 export const seenMessageSchema = z.object({

@@ -8,6 +8,7 @@ import { ConversationsModule } from 'src/conversations/conversations.module';
 import { ConversationParticipantModule } from 'src/conversation-participant/conversation-participant.module';
 import { Connection } from 'mongoose';
 import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module';
+import { MinioModule } from 'src/minio/minio.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module
     UsersModule,
     forwardRef(() => ConversationsModule),
     ConversationParticipantModule,
+    MinioModule
   ],
   controllers: [MessagesController],
   providers: [

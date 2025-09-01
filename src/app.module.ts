@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module';
 import { ConversationParticipantModule } from './conversation-participant/conversation-participant.module';
 import { ChatModule } from './chat/chat.module';
 import { TenantDatabaseModule } from './tenant-database/tenant-database.module';
+import { MinioModule } from './minio/minio.module';
 
 @Module({
   imports: [
@@ -19,7 +20,8 @@ import { TenantDatabaseModule } from './tenant-database/tenant-database.module';
     UsersModule,
     ConversationParticipantModule,
     ChatModule,
+    MinioModule
   ],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }

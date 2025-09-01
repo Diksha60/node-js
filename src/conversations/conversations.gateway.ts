@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import {
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */ import {
   ConnectedSocket,
   MessageBody,
   SubscribeMessage,
@@ -277,7 +276,7 @@ export class ConversationsGateway {
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage.id,
+        messageId: lastMessage._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
         seenBy: [...lastMessage.seenBy, currentUser],
       };
@@ -389,9 +388,9 @@ export class ConversationsGateway {
       const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
         conversationId: conversationId,
         group: participants.length > 2 ? true : false,
-        messageId: lastMessage.id,
+        messageId: lastMessage?._id as unknown as string,
         messageStatus: MessageStatus.SEEN,
-        seenBy: [...lastMessage.seenBy, currentUser],
+        seenBy: [...lastMessage?.seenBy, currentUser],
       };
 
       SocketService.emitToSocket(

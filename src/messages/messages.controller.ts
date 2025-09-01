@@ -1,5 +1,4 @@
 import {
-  createMessageValidator,
   fetchMessageValidator,
 } from './message.validator';
 import { MessageService } from './messages.service';
@@ -7,6 +6,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   Inject,
@@ -29,35 +29,7 @@ export class MessagesController {
     private readonly userService: UsersService,
     @Inject()
     private readonly conversationService: ConversationsService,
-  ) {}
-
-  /* @Post()
-  async create(
-    @Body()
-    body: {
-      senderId: string;
-      recieverId: string;
-      content: string;
-      conversation: string;
-      messageStatus?: string;
-    },
-  ): Promise<{ message: string; data: any }> {
-    const data = await createMessageValidator(
-      this.userService.getRepository(),
-    ).parseAsync(body);
-
-    // const createdMessage = await this.messagesService.createMessage({
-    //   senderId: data.senderId,
-    //   content: data.content,
-    //   recieverId: data.recieverId,
-    //   conversationId: data.conversation,
-    // });
-    return {
-      message: 'Message created successfully',
-      // data: createdMessage,
-      data: '',
-    };
-  } */
+  ) { }
 
   @Get(':conversationId')
   @ApiQuery({
@@ -74,8 +46,8 @@ export class MessagesController {
   })
   async findAll(
     @Param('conversationId') conversationId: string,
-    @Query('page', ParseIntPipe) page?: number,
-    @Query('limit', ParseIntPipe) limit?: number,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ) {
     const data = { conversationId, page, limit };
     const parsedData = await fetchMessageValidator(
@@ -105,5 +77,28 @@ export class MessagesController {
     return {
       message: 'All four collection dropped successfully',
     };
+  }
+
+  @Get('/media/:conversationId')
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    example: '1',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    example: '10',
+    description: 'Number of data to be fetched',
+  })
+  async fetchMediaMessage(
+    @Param('conversationId') conversationId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number
+  ) {
+
+    return this.messagesService.getMediaMessages(conversationId, page, limit)
+
   }
 }

@@ -55,13 +55,14 @@ export interface SocketPayloads {
   [SocketEvents.MESSAGE]: {
     messageId: string;
     message: string;
+    media: string[];
     createdAt: any;
     new: boolean;
     group: boolean;
     conversationId: string;
     userId: string;
     participants: string[];
-    messageType: MessageTypes.TEXT;
+    messageType: MessageTypes
     createdBy: string;
     repliedMessage?: {
       _id: string;
