@@ -419,9 +419,10 @@ export class ChatService {
       seenBy: updatedMessage!.seenBy,
     };
 
-    this.SocketService.emitToSocket(
+    this.SocketService.emitToFilteredSocket(
       SocketEvents.STATUS_UPDATE,
       participants,
+      userId,
       payload,
     );
   }
