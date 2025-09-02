@@ -24,7 +24,7 @@ import { WsException } from '@nestjs/websockets';
 import { User } from 'src/users/entities/user.entity';
 import { MinioService } from 'src/minio/minio.service';
 import { createReadStream } from 'fs';
-import fs from 'fs'
+import fs from 'fs/promises'
 
 export interface ObjectId {
   _id: Types.ObjectId;
@@ -504,15 +504,14 @@ export class ConversationsService extends BaseService<ChatDocument> {
     const uploadFiles = await Promise.all(
       files.map(async (file) => {
         const fileStream = createReadStream(file.path)
-
-        return await this.minioService.uploadFile(file.originalname, fileStream, file.mimetype)
+        return await this.minioService.uploadFile(file.originalname, fileStream)
       })
     )
 
     // removing the file from the local directory after uploading it to the object store
     await Promise.all(
       files.map(file => {
-        fs.unlinkSync(file.path)
+        fs.unlink(file.path)
       })
     )
 

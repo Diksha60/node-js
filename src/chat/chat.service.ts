@@ -243,7 +243,7 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
-    media?: string[]
+    media?: string[],
     replyMessage?: NonLogMessageDocument,
   ) {
 
@@ -278,7 +278,7 @@ export class ChatService {
       messageStatus: MessageStatus.SENT,
       sender: new Types.ObjectId(user[0]._id),
       seenBy: [userId],
-      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT
+      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT,
       ...(replyMessage && {
         repliedMessage: {
           _id: replyMessage._id,

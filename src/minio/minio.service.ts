@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Client } from 'minio';
-import { object } from 'zod';
 
 @Injectable()
 export class MinioService implements OnModuleInit {
@@ -32,7 +31,7 @@ export class MinioService implements OnModuleInit {
     return await this.minioClient.presignedGetObject(this.bucket, objectKey, 60 * 60)
   }
 
-  async uploadFile(filename: string, filestream: NodeJS.ReadableStream, mimetype: string) {
+  async uploadFile(filename: string, filestream: NodeJS.ReadableStream) {
     const objectKey = `upload/${filename}`
 
     await this.minioClient.putObject(this.bucket, objectKey, filestream as unknown as string)

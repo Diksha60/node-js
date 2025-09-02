@@ -12,8 +12,7 @@ import { ConversationsService } from 'src/conversations/conversations.service';
 import { ConversationParticipantService } from 'src/conversation-participant/conversation-participant.service';
 import { ObjectId } from 'src/conversations/conversations.service';
 import { MinioService } from 'src/minio/minio.service';
-import { string } from 'zod';
-import { User, UserDocument } from 'src/users/entities/user.entity';
+import { UserDocument } from 'src/users/entities/user.entity';
 
 export type LastMessage = Message &
   ObjectId & {
@@ -34,6 +33,17 @@ export class MessageService extends BaseService<MessageDocument> {
     private readonly MinioService: MinioService
   ) {
     super(MessageModel);
+  }
+
+  async getPresignedUrlFromObjkey(arr: string[]) {
+    if (Array.isArray(arr) && arr.length > 0) {
+      const presignedUrls = await Promise.all(
+        arr.map((objKey: string) =>
+          this.MinioService.getPresignedUrl(objKey),
+        ),
+      );
+      return presignedUrls;
+    }
   }
 
   async fetchMessages(conversationId: string, page?: string, limit?: string) {
@@ -131,25 +141,20 @@ export class MessageService extends BaseService<MessageDocument> {
         { $project: { conversation: 0, repliedTo: 0 } },
       ])
       .exec();
+
     const conversationInfo =
       await this.ConversationService.find(conversationId);
     const group = conversationInfo!.participants.length > 2;
 
     const messages = await Promise.all(
-
       newData.map(async (msg) => {
-        if (msg.media && msg.media.length !== 0) {
-          try {
-            const presignedUrl = await Promise.all(
-              msg.media.map((element) => this.MinioService.getPresignedUrl(element))
-            )
-            return { ...msg, media: presignedUrl }
-          } catch (error) {
-            new InternalServerErrorException("Failed to assign a presigned url")
-            return { ...msg }
-          }
+        try {
+          const presignedUrl = await this.getPresignedUrlFromObjkey(msg.media)
+          return { ...msg, media: presignedUrl }
+        } catch (error) {
+          new InternalServerErrorException("Failed to assign a presigned url")
+          return { ...msg }
         }
-        return msg
       })
     )
 
@@ -338,15 +343,12 @@ export class MessageService extends BaseService<MessageDocument> {
 
     const messages = await Promise.all(
       facetResult[0]?.data.map(async (doc: any) => {
-        if (Array.isArray(doc.media) && doc.media.length > 0) {
-          const presignedUrls = await Promise.all(
-            doc.media.map((objKey: string) =>
-              this.MinioService.getPresignedUrl(objKey),
-            ),
-          );
+        try {
+          const presignedUrls = await this.getPresignedUrlFromObjkey(doc.media)
           return presignedUrls;
+        } catch (error) {
+          return [];
         }
-        return [];
       }) || [],
     );
 
