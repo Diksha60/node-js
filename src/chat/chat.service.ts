@@ -46,7 +46,7 @@ export class ChatService {
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
     @Inject() private readonly UsersService: UsersService,
-  ) { }
+  ) {}
 
   addToStore(clientId, userId) {
     this.SocketStore.addTemp(userId, clientId);
@@ -183,7 +183,7 @@ export class ChatService {
       participants,
       message,
       media,
-      replyMessage
+      replyMessage,
     );
     await this.emitMessage(
       userId,
@@ -243,10 +243,9 @@ export class ChatService {
     conversation: ConversationWithCreatedBy,
     participants: ConversationParticipantWithUser[],
     message: string,
-    media?: string[]
+    media?: string[],
     replyMessage?: NonLogMessageDocument,
   ) {
-
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
       conversation.id,
@@ -278,7 +277,7 @@ export class ChatService {
       messageStatus: MessageStatus.SENT,
       sender: new Types.ObjectId(user[0]._id),
       seenBy: [userId],
-      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT
+      messageType: media?.length ? MessageTypes.MEDIA : MessageTypes.TEXT,
       ...(replyMessage && {
         repliedMessage: {
           _id: replyMessage._id,
@@ -288,7 +287,7 @@ export class ChatService {
           repliedBy: new Types.ObjectId(user[0].id),
         },
       }),
-    })
+    });
 
     await this.ConversationsService.update(conversation.id, {
       $set: {
@@ -308,7 +307,6 @@ export class ChatService {
     message: MessageDocument,
     repliedMessage?: NonLogMessageDocument,
   ) {
-
     // If the user is in online "notify" that user with message
     const payload: SocketPayloads[SocketEvents.MESSAGE] = {
       messageId: message._id as unknown as string,
@@ -319,7 +317,10 @@ export class ChatService {
       group: conversation.participants.length > 2 ? true : false,
       conversationId: conversation.id,
       userId: userId,
-      messageType: message.messageType === 'media' ? MessageTypes.MEDIA : MessageTypes.TEXT,
+      messageType:
+        message.messageType === 'media'
+          ? MessageTypes.MEDIA
+          : MessageTypes.TEXT,
       createdBy: conversation.createdBy.userId,
       participants: participants.map(
         (participant) => participant.userDetail[0].userId,
@@ -376,6 +377,7 @@ export class ChatService {
     await this.UsersService.saveIfNotExists({ userId: data.userId });
     // deliver msg after init
     await this.markMessageDeliveredAfterOnline(data.userId);
+    //TODO: emit
   }
 
   async markMessageDeliveredAfterOnline(userId: string) {
