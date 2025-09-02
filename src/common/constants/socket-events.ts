@@ -62,7 +62,7 @@ export interface SocketPayloads {
     conversationId: string;
     userId: string;
     participants: string[];
-    messageType: MessageTypes
+    messageType: MessageTypes;
     createdBy: string;
     repliedMessage?: {
       _id: string;
@@ -71,5 +71,6 @@ export interface SocketPayloads {
       repliedBy: string;
       repliedTo: string;
     };
+    name: string | null;
   };
 }

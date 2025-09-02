@@ -315,6 +315,7 @@ export class ChatService {
       createdAt: message.createdAt,
       new: conversation.lastMessage ? false : true,
       group: conversation.participants.length > 2 ? true : false,
+      name: conversation.name || null,
       conversationId: conversation.id,
       userId: userId,
       messageType:
