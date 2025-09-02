@@ -7,11 +7,10 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { UsersPinService } from './users-pin.service';
-import { CreateUsersPinDto } from './dto/create-users-pin.dto';
-import { UpdateUsersPinDto } from './dto/update-users-pin.dto';
+import { ErrorToExceptionFilter } from 'src/common/helpers/handlers/error-to-exception.filter';
 
 @Controller('users-pin')
-@UseFilters()
+@UseFilters(new ErrorToExceptionFilter())
 export class UsersPinController {
   constructor(private readonly usersPinService: UsersPinService) {}
 

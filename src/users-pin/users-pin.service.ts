@@ -10,7 +10,6 @@ import { ConversationsService } from 'src/conversations/conversations.service';
 import { ErrorToExceptionFilter } from 'src/common/helpers/handlers/error-to-exception.filter';
 
 @Injectable()
-@UseFilters(new ErrorToExceptionFilter())
 export class UsersPinService extends BaseService<UserPinDocument> {
   constructor(
     @InjectModel(UserPin.name)
@@ -25,6 +24,7 @@ export class UsersPinService extends BaseService<UserPinDocument> {
     super(UserPinModel);
   }
 
+  @UseFilters(new ErrorToExceptionFilter())
   async add(data) {
     const { conversationId, userId } = data;
 
