@@ -23,5 +23,6 @@ import { ChatController } from './chat.controller';
   ],
   controllers: [ChatController],
   providers: [ChatGateway, ChatService],
+  exports: [ChatService],
 })
 export class ChatModule { }

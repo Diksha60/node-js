@@ -547,4 +547,140 @@ export class ConversationsService extends BaseService<ChatDocument> {
       data: uploadFiles,
     };
   }
+
+  async getFormatted(userId: string, conversationIds?: string[]) {
+    const pipeline: any = [
+      // { $match: { _id: { $in: conversationIds } } },
+      {
+        $match: { lastMessage: { $ne: undefined } },
+      },
+      {
+        $lookup: {
+          from: 'conversationparticipants',
+          localField: 'participants',
+          foreignField: '_id',
+          as: 'participantDetails',
+        },
+      },
+      { $unwind: '$participantDetails' },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'participantDetails.user',
+          foreignField: '_id',
+          as: 'participantDetails.userInfo',
+        },
+      },
+      { $unwind: '$participantDetails.userInfo' },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'createdBy',
+          foreignField: '_id',
+          as: 'createdBy',
+        },
+      },
+      { $unwind: '$createdBy' },
+      {
+        $lookup: {
+          from: 'messages',
+          localField: '_id',
+          foreignField: 'conversation',
+          as: 'messages',
+        },
+      },
+      {
+        $group: {
+          _id: '$_id',
+          doc: { $first: '$$ROOT' },
+          participants: {
+            $push: {
+              participantId: '$participantDetails._id',
+              userId: '$participantDetails.userInfo.userId',
+              userInfo: '$participantDetails.userInfo',
+            },
+          },
+        },
+      },
+      {
+        $replaceRoot: {
+          newRoot: {
+            $mergeObjects: ['$doc', { participants: '$participants' }],
+          },
+        },
+      },
+      {
+        $match: { 'participants.userId': userId },
+      },
+      {
+        // Find latest "seen" timestamp for user '2'
+        $addFields: {
+          lastSeenDate: {
+            $getField: {
+              field: 'createdAt',
+              input: {
+                $first: {
+                  $filter: {
+                    input: '$messages',
+                    as: 'm',
+                    cond: { $in: [userId, '$$m.seenBy'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        $addFields: {
+          otherParticipants: {
+            $filter: {
+              input: '$participants',
+              as: 'p',
+              cond: { $ne: ['$$p.userId', userId] },
+            },
+          },
+          unreadCount: {
+            $size: {
+              $filter: {
+                input: '$messages',
+                as: 'msg',
+                cond: {
+                  $and: [
+                    { $not: { $in: [userId, '$$msg.seenBy'] } },
+                    {
+                      $gt: ['$$msg.createdAt', '$lastSeenDate'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          userId: '$participants.userId',
+          name: 1,
+          lastMessage: -1,
+          updatedAt: -1,
+          unreadCount: 1,
+          createdBy: '$createdBy.userId',
+          conversationType: '$conversationType',
+          group: {
+            $cond: {
+              if: { $eq: ['$conversationType', ConversationType.GROUP] },
+              then: true,
+              else: false,
+            },
+          },
+        },
+      },
+      { $sort: { updatedAt: -1 } },
+    ];
+    if (conversationIds?.length)
+      pipeline.unshift({ $match: { _id: { $in: conversationIds } } });
+    const data = this.getRepository().aggregate(pipeline);
+    return data;
+  }
 }
