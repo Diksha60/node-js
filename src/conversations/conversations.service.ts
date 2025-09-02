@@ -24,7 +24,7 @@ import { WsException } from '@nestjs/websockets';
 import { User } from 'src/users/entities/user.entity';
 import { MinioService } from 'src/minio/minio.service';
 import { createReadStream } from 'fs';
-import fs from 'fs'
+import fs from 'fs';
 
 export interface ObjectId {
   _id: Types.ObjectId;
@@ -52,7 +52,12 @@ export class ConversationsService extends BaseService<ChatDocument> {
     super(ConversationModel);
   }
 
-  async fetchConversations(user: string, page?: string, limit?: string) {
+  async fetchConversations(
+    user: string,
+    page?: string,
+    limit?: string,
+    filter?: 'all' | 'unread' | 'group' | string,
+  ) {
     const pageNumber = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
     const offset = (pageNumber - 1) * limitNum;
@@ -65,7 +70,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       throw new NotFoundException('no user with such userid found');
     }
 
-    const basePipeline = [
+    const basePipeline: any[] = [
       {
         $match: { lastMessage: { $ne: undefined } },
       },
@@ -174,6 +179,22 @@ export class ConversationsService extends BaseService<ChatDocument> {
         },
       },
     ];
+    switch (filter) {
+      case 'unread':
+        basePipeline.push({
+          $match: {
+            unreadCount: { $gt: 0 },
+          },
+        });
+        break;
+      case 'group':
+        basePipeline.push({
+          $match: { conversationType: ConversationType.GROUP },
+        });
+        break;
+      default:
+        break;
+    }
     const totalCountResult = await this.getRepository()
       .aggregate([...basePipeline, { $count: 'total' }])
       .exec();
@@ -207,6 +228,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       .skip(offset)
       .limit(limitNum)
       .exec();
+
     return {
       data: newData,
       pagination: {
@@ -485,39 +507,44 @@ export class ConversationsService extends BaseService<ChatDocument> {
   }
 
   // endpoint for getting all the media messages of a particular conversation
-  async uploadMediaFiles(conversationId: string, userId: string, files: Express.Multer.File[]) {
-
-    const conversation = await this.getRepository().findOne(
-      { _id: new Types.ObjectId(conversationId) }
-    )
+  async uploadMediaFiles(
+    conversationId: string,
+    userId: string,
+    files: Express.Multer.File[],
+  ) {
+    const conversation = await this.getRepository().findOne({
+      _id: new Types.ObjectId(conversationId),
+    });
     if (!conversation) {
-      throw new NotFoundException('No such conversation found')
+      throw new NotFoundException('No such conversation found');
     }
 
-    const senderDetails = await this.UserService.findWhere(
-      { userId: userId }
-    )
+    const senderDetails = await this.UserService.findWhere({ userId: userId });
     if (!senderDetails) {
-      throw new NotFoundException('No such user found')
+      throw new NotFoundException('No such user found');
     }
 
     const uploadFiles = await Promise.all(
       files.map(async (file) => {
-        const fileStream = createReadStream(file.path)
+        const fileStream = createReadStream(file.path);
 
-        return await this.minioService.uploadFile(file.originalname, fileStream, file.mimetype)
-      })
-    )
+        return await this.minioService.uploadFile(
+          file.originalname,
+          fileStream,
+          file.mimetype,
+        );
+      }),
+    );
 
     // removing the file from the local directory after uploading it to the object store
     await Promise.all(
-      files.map(file => {
-        fs.unlinkSync(file.path)
-      })
-    )
+      files.map((file) => {
+        fs.unlinkSync(file.path);
+      }),
+    );
 
     return {
-      data: uploadFiles
-    }
+      data: uploadFiles,
+    };
   }
 }
