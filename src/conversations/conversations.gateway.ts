@@ -198,6 +198,7 @@ export class ConversationsGateway {
       createdBy: conversation.createdBy.userId,
       logMessageType: LogMessageTypes.ADD_PARTICIPANTS,
       changedParticipants: newUsersId,
+      conversationType: conversation.conversationType,
     };
 
     const participantsToEmit =
@@ -313,6 +314,7 @@ export class ConversationsGateway {
       createdBy: currentConversation.createdBy.userId,
       logMessageType: LogMessageTypes.LEAVE_CONVERSATION,
       changedParticipants: [currentUser],
+      conversationType: currentConversation.conversationType,
     };
 
     const emittedSockets = SocketService.emitToFilteredSocket(
@@ -425,6 +427,7 @@ export class ConversationsGateway {
       createdBy: currentConversation?.createdBy.userId,
       logMessageType: LogMessageTypes.REMOVE_PARTICIPANT,
       changedParticipants: [participantId],
+      conversationType: currentConversation.conversationType,
     };
 
     const emittedSockets = SocketService.emitToSocket(
@@ -546,6 +549,7 @@ export class ConversationsGateway {
       createdBy: renamedConversationInfo.conversation?.createdBy?.userId,
       logMessageType: LogMessageTypes.RENAME_CONVERSATION,
       changedParticipants: [],
+      conversationType: renamedConversationInfo.conversation.conversationType,
     };
 
     const emittedSockets = SocketService.emitToSocket(

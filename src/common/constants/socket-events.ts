@@ -38,6 +38,7 @@ export interface SocketPayloads {
     createdBy: string;
     logMessageType: LogMessageTypes;
     changedParticipants: string[];
+    conversationType: ConversationType;
     // messageStatus: MessageStatus;
   };
   [SocketEvents.WARNING]: {
