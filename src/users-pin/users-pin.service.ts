@@ -80,7 +80,7 @@ export class UsersPinService extends BaseService<UserPinDocument> {
 
     const fetched = await this.conversationService.getFormatted(
       userId,
-      conversationIds,
+      conversationIds || [],
     );
     return fetched;
   }

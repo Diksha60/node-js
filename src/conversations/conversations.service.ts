@@ -676,7 +676,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       },
       { $sort: { updatedAt: -1 } },
     ];
-    if (conversationIds?.length)
+    if (conversationIds !== undefined)
       pipeline.unshift({ $match: { _id: { $in: conversationIds } } });
     const data = this.getRepository().aggregate(pipeline);
     return data;
