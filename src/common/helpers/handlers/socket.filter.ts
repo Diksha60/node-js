@@ -15,7 +15,8 @@ export class SocketExceptionFilter extends BaseWsExceptionFilter {
     let payload: string | undefined;
 
     const logger = new CustomLogger('Socket Filter');
-    logger.debug(exception);
+    logger.error(exception);
+
     if (exception instanceof WsException) {
       const rawError = exception.getError() as any;
       if (rawError instanceof ZodError) {

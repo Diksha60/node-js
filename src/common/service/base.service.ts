@@ -22,9 +22,18 @@ export class BaseService<T extends Document> {
     return docs;
   }
 
-  async saveIfNotExists(data: any) {
-    const options = { upsert: true, new: true, setDefaultsOnInsert: true };
-    return await this.entity.findOneAndUpdate(data, data, options);
+  async saveIfNotExists(data: any, update?: any, options?: any) {
+    const final_options = {
+      upsert: true,
+      new: true,
+      setDefaultsOnInsert: true,
+      ...options,
+    };
+    return await this.entity.findOneAndUpdate(
+      data,
+      update || data,
+      final_options,
+    );
   }
 
   async all() {

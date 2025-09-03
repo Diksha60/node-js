@@ -173,6 +173,7 @@ export class ConversationsGateway {
         participants: conversationParticipant,
       },
       $set: {
+        // MARK
         lastMessage: lastMsg,
       },
     });

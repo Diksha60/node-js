@@ -11,7 +11,7 @@ import { ApiQuery } from '@nestjs/swagger';
 
 @Controller('conversations')
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) { }
+  constructor(private readonly conversationsService: ConversationsService) {}
 
   @Get(':id')
   @ApiQuery({
@@ -30,7 +30,13 @@ export class ConversationsController {
     @Param('id') id: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('filter', new DefaultValuePipe('all')) filter: string,
   ) {
-    return this.conversationsService.fetchConversations(id, String(page), String(limit));
+    return this.conversationsService.fetchConversations(
+      id,
+      String(page),
+      String(limit),
+      filter,
+    );
   }
 }

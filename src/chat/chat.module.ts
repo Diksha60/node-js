@@ -25,5 +25,6 @@ import { MinioModule } from 'src/minio/minio.module';
   ],
   controllers: [ChatController],
   providers: [ChatGateway, ChatService],
+  exports: [ChatService],
 })
 export class ChatModule { }

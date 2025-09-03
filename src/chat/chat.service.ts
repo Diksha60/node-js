@@ -191,7 +191,7 @@ export class ChatService {
       participants,
       message,
       media,
-      replyMessage
+      replyMessage,
     );
 
     messageInfo.media = mediaUrls
@@ -263,7 +263,6 @@ export class ChatService {
     media?: string[],
     replyMessage?: NonLogMessageDocument,
   ) {
-
     // Code for making seen if user directly sends message without seen
     const lastMessage = await this.MessageService.getLastMessage(
       conversation.id,
@@ -306,10 +305,11 @@ export class ChatService {
           repliedBy: new Types.ObjectId(user[0].id),
         },
       }),
-    })
+    });
 
     await this.ConversationsService.update(conversation.id, {
       $set: {
+        // MARK
         lastMessage: message ? message : `{${userId}} uploaded media`,
       },
     });
@@ -326,7 +326,6 @@ export class ChatService {
     message: MessageDocument,
     repliedMessage?: NonLogMessageDocument,
   ) {
-
     // If the user is in online "notify" that user with message
     const payload: SocketPayloads[SocketEvents.MESSAGE] = {
       messageId: message._id as unknown as string,
@@ -335,9 +334,14 @@ export class ChatService {
       createdAt: message.createdAt,
       new: conversation.lastMessage ? false : true,
       group: conversation.participants.length > 2 ? true : false,
+      name: conversation.name || null,
       conversationId: conversation.id,
+      conversationType: conversation.conversationType,
       userId: userId,
-      messageType: message.messageType === 'media' ? MessageTypes.MEDIA : MessageTypes.TEXT,
+      messageType:
+        message.messageType === 'media'
+          ? MessageTypes.MEDIA
+          : MessageTypes.TEXT,
       createdBy: conversation.createdBy.userId,
       participants: participants.map(
         (participant) => participant.userDetail[0].userId,
@@ -392,30 +396,54 @@ export class ChatService {
     this.SocketStore.add(data.userId, clientId, socket);
     await this.UsersService.saveIfNotExists({ userId: data.userId });
     // deliver msg after init
-    await this.markMessageDeliveredAfterOnline(data.userId);
+    const { updatedConversation } = await this.markMessageDeliveredAfterOnline(
+      data.userId,
+    );
+    await this.emitDelivered(data.userId, updatedConversation);
   }
 
   async markMessageDeliveredAfterOnline(userId: string) {
     const conversationInfos =
       await this.ConversationParticipantService.conversationsOfUser(userId);
-    const conversations = conversationInfos.map(
+    const conversations: string[] = conversationInfos.map(
       (conversationInfo) => conversationInfo.conversation,
     );
 
     const latestMessages =
       await this.MessageService.getLastMessageOfConversations(conversations);
 
-    const notOurMessages = latestMessages
+    const toUpdateConversation = latestMessages
       .filter((messages) => messages.user.userId !== userId)
       .map((message) => message._id);
 
     await this.MessageService.getRepository().updateMany(
       {
-        conversation: { $in: notOurMessages },
+        conversation: { $in: toUpdateConversation },
         messageStatus: { $eq: MessageStatus.SENT },
       },
       { $set: { messageStatus: MessageStatus.DELIVERED } },
     );
+    return { updatedConversation: toUpdateConversation };
+  }
+
+  async emitDelivered(userId: string, toUpdateConversation: string[]) {
+    const conversationParticipants =
+      await this.ConversationParticipantService.getMultiConvoPartiUserDetails(
+        toUpdateConversation,
+      );
+    conversationParticipants.forEach((conversation) => {
+      const payload: SocketPayloads[SocketEvents.STATUS_UPDATE] = {
+        conversationId: conversation._id,
+        group: conversation.participants.length > 2 ? true : false,
+        messageStatus: MessageStatus.DELIVERED,
+      };
+      this.SocketService.emitToFilteredSocket(
+        SocketEvents.STATUS_UPDATE,
+        conversation.participants,
+        userId,
+        payload,
+      );
+    });
   }
 
   async seenMessage(clientId: string, data: seenMessageDto) {
@@ -444,9 +472,10 @@ export class ChatService {
       seenBy: updatedMessage!.seenBy,
     };
 
-    this.SocketService.emitToSocket(
+    this.SocketService.emitToFilteredSocket(
       SocketEvents.STATUS_UPDATE,
       participants,
+      userId,
       payload,
     );
   }

@@ -23,9 +23,8 @@ import {
 import { WsException } from '@nestjs/websockets';
 import { User } from 'src/users/entities/user.entity';
 import { MinioService } from 'src/minio/minio.service';
-import { createReadStream, createWriteStream } from 'fs';
+import { createReadStream } from 'fs';
 import fs from 'fs/promises'
-import path from 'path';
 
 export interface ObjectId {
   _id: Types.ObjectId;
@@ -53,7 +52,12 @@ export class ConversationsService extends BaseService<ChatDocument> {
     super(ConversationModel);
   }
 
-  async fetchConversations(user: string, page?: string, limit?: string) {
+  async fetchConversations(
+    user: string,
+    page?: string,
+    limit?: string,
+    filter?: 'all' | 'unread' | 'group' | string,
+  ) {
     const pageNumber = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
     const offset = (pageNumber - 1) * limitNum;
@@ -66,7 +70,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       throw new NotFoundException('no user with such userid found');
     }
 
-    const basePipeline = [
+    const basePipeline: any[] = [
       {
         $match: { lastMessage: { $ne: undefined } },
       },
@@ -175,6 +179,22 @@ export class ConversationsService extends BaseService<ChatDocument> {
         },
       },
     ];
+    switch (filter) {
+      case 'unread':
+        basePipeline.push({
+          $match: {
+            unreadCount: { $gt: 0 },
+          },
+        });
+        break;
+      case 'group':
+        basePipeline.push({
+          $match: { conversationType: ConversationType.GROUP },
+        });
+        break;
+      default:
+        break;
+    }
     const totalCountResult = await this.getRepository()
       .aggregate([...basePipeline, { $count: 'total' }])
       .exec();
@@ -208,6 +228,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
       .skip(offset)
       .limit(limitNum)
       .exec();
+
     return {
       data: newData,
       pagination: {
@@ -251,6 +272,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
     const lastMsg = `{${userId}} renamed conversation to {${name}}`;
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
       },
     });
@@ -358,6 +380,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
         ...(nonAdminUser ? { createdBy: nonAdminUser[0].user._id } : {}),
       },
@@ -440,6 +463,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
     const lastMsg = `{${participantId}} has been removed from the conversation`;
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
       },
     });
@@ -486,28 +510,26 @@ export class ConversationsService extends BaseService<ChatDocument> {
   }
 
   // endpoint for getting all the media messages of a particular conversation
-  async uploadMediaFiles(conversationId: string, userId: string, files: Express.Multer.File[]) {
-
-    const conversation = await this.getRepository().findOne(
-      { _id: new Types.ObjectId(conversationId) }
-    )
+  async uploadMediaFiles(
+    conversationId: string,
+    userId: string,
+    files: Express.Multer.File[],
+  ) {
+    const conversation = await this.getRepository().findOne({
+      _id: new Types.ObjectId(conversationId),
+    });
     if (!conversation) {
-      throw new NotFoundException('No such conversation found')
+      throw new NotFoundException('No such conversation found');
     }
 
-    const senderDetails = await this.UserService.findWhere(
-      { userId: userId }
-    )
+    const senderDetails = await this.UserService.findWhere({ userId: userId });
     if (!senderDetails) {
-      throw new NotFoundException('No such user found')
+      throw new NotFoundException('No such user found');
     }
 
     const uploadFiles = await Promise.all(
       files.map(async (file, index) => {
-        // const fullPath = path.join(__dirname, file.path.split('/')[0], file.path.split('/')[1]);
         const fileStream = createReadStream(file.path)
-        const writeStream = createWriteStream(index + '.png')
-        fileStream.pipe(writeStream)
         return await this.minioService.uploadFile(file.originalname, fileStream, file.mimetype)
       })
     )
@@ -520,7 +542,143 @@ export class ConversationsService extends BaseService<ChatDocument> {
     )
 
     return {
-      data: uploadFiles
-    }
+      data: uploadFiles,
+    };
+  }
+
+  async getFormatted(userId: string, conversationIds?: string[]) {
+    const pipeline: any = [
+      // { $match: { _id: { $in: conversationIds } } },
+      {
+        $match: { lastMessage: { $ne: undefined } },
+      },
+      {
+        $lookup: {
+          from: 'conversationparticipants',
+          localField: 'participants',
+          foreignField: '_id',
+          as: 'participantDetails',
+        },
+      },
+      { $unwind: '$participantDetails' },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'participantDetails.user',
+          foreignField: '_id',
+          as: 'participantDetails.userInfo',
+        },
+      },
+      { $unwind: '$participantDetails.userInfo' },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'createdBy',
+          foreignField: '_id',
+          as: 'createdBy',
+        },
+      },
+      { $unwind: '$createdBy' },
+      {
+        $lookup: {
+          from: 'messages',
+          localField: '_id',
+          foreignField: 'conversation',
+          as: 'messages',
+        },
+      },
+      {
+        $group: {
+          _id: '$_id',
+          doc: { $first: '$$ROOT' },
+          participants: {
+            $push: {
+              participantId: '$participantDetails._id',
+              userId: '$participantDetails.userInfo.userId',
+              userInfo: '$participantDetails.userInfo',
+            },
+          },
+        },
+      },
+      {
+        $replaceRoot: {
+          newRoot: {
+            $mergeObjects: ['$doc', { participants: '$participants' }],
+          },
+        },
+      },
+      {
+        $match: { 'participants.userId': userId },
+      },
+      {
+        // Find latest "seen" timestamp for user '2'
+        $addFields: {
+          lastSeenDate: {
+            $getField: {
+              field: 'createdAt',
+              input: {
+                $first: {
+                  $filter: {
+                    input: '$messages',
+                    as: 'm',
+                    cond: { $in: [userId, '$$m.seenBy'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        $addFields: {
+          otherParticipants: {
+            $filter: {
+              input: '$participants',
+              as: 'p',
+              cond: { $ne: ['$$p.userId', userId] },
+            },
+          },
+          unreadCount: {
+            $size: {
+              $filter: {
+                input: '$messages',
+                as: 'msg',
+                cond: {
+                  $and: [
+                    { $not: { $in: [userId, '$$msg.seenBy'] } },
+                    {
+                      $gt: ['$$msg.createdAt', '$lastSeenDate'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          userId: '$participants.userId',
+          name: 1,
+          lastMessage: -1,
+          updatedAt: -1,
+          unreadCount: 1,
+          createdBy: '$createdBy.userId',
+          conversationType: '$conversationType',
+          group: {
+            $cond: {
+              if: { $eq: ['$conversationType', ConversationType.GROUP] },
+              then: true,
+              else: false,
+            },
+          },
+        },
+      },
+      { $sort: { updatedAt: -1 } },
+    ];
+    if (conversationIds?.length)
+      pipeline.unshift({ $match: { _id: { $in: conversationIds } } });
+    const data = this.getRepository().aggregate(pipeline);
+    return data;
   }
 }

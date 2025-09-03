@@ -6,10 +6,7 @@ import { Connection } from 'mongoose';
 import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module';
 
 @Module({
-  imports: [
-    TenantDatabaseModule,
-    // MongooseModule.forFeature([{ name: 'User', schema: UserSchema } ]),
-  ],
+  imports: [TenantDatabaseModule],
   providers: [
     UsersService,
     {

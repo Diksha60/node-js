@@ -9,6 +9,7 @@ import { ConversationParticipantModule } from './conversation-participant/conver
 import { ChatModule } from './chat/chat.module';
 import { TenantDatabaseModule } from './tenant-database/tenant-database.module';
 import { MinioModule } from './minio/minio.module';
+import { UsersPinModule } from './users-pin/users-pin.module';
 
 @Module({
   imports: [
@@ -20,7 +21,8 @@ import { MinioModule } from './minio/minio.module';
     UsersModule,
     ConversationParticipantModule,
     ChatModule,
-    MinioModule
+    UsersPinModule,
+    MinioModule,
   ],
   providers: [AppService],
 })
