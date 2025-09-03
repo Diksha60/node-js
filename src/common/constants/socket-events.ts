@@ -1,3 +1,4 @@
+import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import {
   MessageStatus,
   MessageTypes,
@@ -64,6 +65,7 @@ export interface SocketPayloads {
     participants: string[];
     messageType: MessageTypes;
     createdBy: string;
+    conversationType: ConversationType;
     repliedMessage?: {
       _id: string;
       content: string;

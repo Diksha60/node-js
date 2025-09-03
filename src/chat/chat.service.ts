@@ -317,6 +317,7 @@ export class ChatService {
       group: conversation.participants.length > 2 ? true : false,
       name: conversation.name || null,
       conversationId: conversation.id,
+      conversationType: conversation.conversationType,
       userId: userId,
       messageType:
         message.messageType === 'media'
