@@ -72,6 +72,7 @@ export interface SocketPayloads {
       messageType: Exclude<MessageTypes, MessageTypes.LOG>;
       repliedBy: string;
       repliedTo: string;
+      media: string[];
     };
     name: string | null;
   };

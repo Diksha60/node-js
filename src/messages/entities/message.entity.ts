@@ -16,6 +16,7 @@ export enum MessageTypes {
 export interface RepliedMessage {
   _id: Types.ObjectId;
   content: string;
+  media: string[];
   messageType: Exclude<MessageTypes, MessageTypes.LOG>;
   repliedTo: Types.ObjectId;
   repliedBy: Types.ObjectId;

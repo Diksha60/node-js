@@ -8,6 +8,7 @@ import { UsersModule } from 'src/users/users.module';
 import { SocketModule } from 'src/common/socket/socket.module';
 import { TenantDatabaseModule } from 'src/tenant-database/tenant-database.module';
 import { ChatController } from './chat.controller';
+import { MinioModule } from 'src/minio/minio.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ChatController } from './chat.controller';
     ConversationParticipantModule,
     MessagesModule,
     UsersModule,
+    MinioModule
   ],
   controllers: [ChatController],
   providers: [ChatGateway, ChatService],
