@@ -9,6 +9,10 @@ import { Model } from 'mongoose';
 import { Types } from 'mongoose';
 import { User } from 'src/users/entities/user.entity';
 
+export type MultipleConversationParticipantUserDetails = {
+  _id: string;
+  participants: ConversationParticipantWithUser[];
+};
 export type ConversationParticipantWithUser = ConversationParticipant & {
   userDetail: User[];
 };
@@ -62,6 +66,36 @@ export class ConversationParticipantService extends BaseService<ConversationPart
             localField: 'user',
             foreignField: '_id',
             as: 'userDetail',
+          },
+        },
+      ],
+    );
+  }
+
+  async getMultiConvoPartiUserDetails(
+    conversationId: string[],
+  ): Promise<MultipleConversationParticipantUserDetails[]> {
+    return await this.getRepository().aggregate<MultipleConversationParticipantUserDetails>(
+      [
+        {
+          $match: {
+            conversation: {
+              $in: conversationId.map((cid) => new Types.ObjectId(cid)),
+            },
+          },
+        },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'user',
+            foreignField: '_id',
+            as: 'userDetail',
+          },
+        },
+        {
+          $group: {
+            _id: '$conversation',
+            participants: { $push: '$$ROOT' },
           },
         },
       ],

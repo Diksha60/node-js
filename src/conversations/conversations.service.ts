@@ -272,6 +272,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
     const lastMsg = `{${userId}} renamed conversation to {${name}}`;
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
       },
     });
@@ -379,6 +380,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
 
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
         ...(nonAdminUser ? { createdBy: nonAdminUser[0].user._id } : {}),
       },
@@ -461,6 +463,7 @@ export class ConversationsService extends BaseService<ChatDocument> {
     const lastMsg = `{${participantId}} has been removed from the conversation`;
     await this.update(conversationId, {
       $set: {
+        // MARK
         lastMessage: lastMsg,
       },
     });
