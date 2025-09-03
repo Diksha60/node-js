@@ -31,10 +31,12 @@ export class MinioService implements OnModuleInit {
     return await this.minioClient.presignedGetObject(this.bucket, objectKey, 60 * 60)
   }
 
-  async uploadFile(filename: string, filestream: NodeJS.ReadableStream) {
+  async uploadFile(filename: string, filestream: NodeJS.ReadableStream, mimetype: string) {
     const objectKey = `upload/${filename}`
 
-    await this.minioClient.putObject(this.bucket, objectKey, filestream as unknown as string)
+    await this.minioClient.putObject(this.bucket, objectKey, filestream as unknown as string, undefined, {
+      'Content-Type': mimetype
+    })
 
     const url = await this.getPresignedUrl(objectKey)
 

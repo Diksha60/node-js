@@ -20,7 +20,7 @@ export class ChatController {
     private readonly conversationService: ConversationsService
   ) { }
   @UseInterceptors(
-    FilesInterceptor('files', process.env.MAX_FILES as unknown as number, {
+    FilesInterceptor('files', 5, {
       storage: diskStorage({
         destination: './upload',
         filename: (req, file, callback) => {
@@ -29,21 +29,15 @@ export class ChatController {
         },
       }),
       fileFilter(req, file, callback) {
+
         const allowedExt = ['.png', '.jpg', '.jpeg']
         const allowedMime = ['image/png', 'image/jpg', 'image/jpeg']
         const fileExt = extname(file.originalname).toLowerCase()
         const fileMime = file.mimetype
 
-        if (!allowedMime.includes(fileMime)) {
+        if (!allowedMime.includes(fileMime) || !allowedExt.includes(fileExt)) {
           return callback(
-            new UnprocessableEntityException(`Mime type {${file.mimetype}} is not supported, Supported file types are {${allowedMime}}`),
-            false
-          )
-        }
-
-        if (!allowedExt.includes(fileExt)) {
-          return callback(
-            new UnprocessableEntityException(`File type {${extname(file.originalname)}} is not supported, Supported file types are {${allowedExt}}`),
+            new UnprocessableEntityException('Invalid file type.'),
             false
           )
         }
@@ -51,7 +45,7 @@ export class ChatController {
       },
       // adding maximum size limit to 8mb
       limits: {
-        fileSize: (process.env.MAX_LIMIT) as unknown as number
+        fileSize: 8 * 1024 * 1024
       }
     }),
   )
@@ -63,6 +57,7 @@ export class ChatController {
     @UploadedFiles() files: Array<Express.Multer.File>,
   ) {
     try {
+
       if (!files || files.length === 0) {
         throw new UnprocessableEntityException('File could not be uploaded');
       }

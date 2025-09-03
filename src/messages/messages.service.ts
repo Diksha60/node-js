@@ -150,7 +150,14 @@ export class MessageService extends BaseService<MessageDocument> {
       newData.map(async (msg) => {
         try {
           const presignedUrl = await this.getPresignedUrlFromObjkey(msg.media)
-          return { ...msg, media: presignedUrl }
+          if (msg.repliedMessage?.media) {
+            const repliedPresignedUrl = await this.getPresignedUrlFromObjkey(msg.repliedMessage.media)
+            msg = {
+              ...msg,
+              repliedMessage: { ...msg.repliedMessage, media: repliedPresignedUrl }
+            }
+          }
+          return { ...msg, media: presignedUrl, }
         } catch (error) {
           new InternalServerErrorException("Failed to assign a presigned url")
           return { ...msg }

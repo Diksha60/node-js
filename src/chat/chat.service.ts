@@ -30,6 +30,7 @@ import {
 import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import { UserDocument } from 'src/users/entities/user.entity';
 import { Socket } from 'socket.io';
+import { MinioService } from 'src/minio/minio.service';
 
 type NonLogMessageDocument = Omit<MessageDocument, 'messageType'> & {
   messageType: Exclude<MessageTypes, MessageTypes.LOG>;
@@ -46,6 +47,7 @@ export class ChatService {
     @Inject()
     private readonly ConversationParticipantService: ConversationParticipantService,
     @Inject() private readonly UsersService: UsersService,
+    @Inject() private readonly MinioService: MinioService,
   ) { }
 
   addToStore(clientId, userId) {
@@ -171,6 +173,12 @@ export class ChatService {
 
     const { conversationId, message, replyMessageId, media } = data;
 
+    const mediaUrls = await Promise.all(
+      media?.map(x => this.MinioService.getPresignedUrl(x)) ?? []
+    )
+
+
+
     const { conversation, participants, replyMessage } =
       await this.validateUserPartOfConversation(
         userId,
@@ -185,6 +193,15 @@ export class ChatService {
       media,
       replyMessage
     );
+
+    messageInfo.media = mediaUrls
+    if (replyMessage?.media?.length) {
+      const replyMediaUrl = await Promise.all(
+        replyMessage?.media?.map(x => this.MinioService.getPresignedUrl(x)) ?? []
+      )
+      replyMessage.media = replyMediaUrl!
+    }
+
     await this.emitMessage(
       userId,
       conversation,
@@ -283,6 +300,7 @@ export class ChatService {
         repliedMessage: {
           _id: replyMessage._id,
           content: replyMessage.content,
+          media: replyMessage.media,
           messageType: replyMessage.messageType,
           repliedTo: replyMessage.sender._id,
           repliedBy: new Types.ObjectId(user[0].id),
@@ -326,8 +344,7 @@ export class ChatService {
       ),
       ...(repliedMessage && {
         repliedMessage: {
-          _id: repliedMessage._id as unknown as string,
-          content: repliedMessage.content,
+          _id: repliedMessage._id as unknown as string, content: repliedMessage.content, media: repliedMessage.media,
           messageType: repliedMessage.messageType,
           repliedBy: userId,
           repliedTo: repliedMessage.sender.userId,
