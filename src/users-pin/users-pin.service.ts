@@ -35,6 +35,9 @@ export class UsersPinService extends BaseService<UserPinDocument> {
       );
     if (!conversation?.lastMessage) throw Error('Invalid conversation');
 
+    const pins = (await this.findWhere({ user: user._id }))[0];
+    if (pins && pins.conversations?.length >= 8) throw Error('Limit exceeded');
+
     await this.saveIfNotExists(
       { user: user._id },
       {
@@ -55,6 +58,10 @@ export class UsersPinService extends BaseService<UserPinDocument> {
         conversationId,
       );
     if (!conversation?.lastMessage) throw Error('Invalid conversation');
+
+    const pins = (await this.findWhere({ user: user._id }))[0];
+    if (!pins) throw Error('Invalid pin');
+    if (pins?.conversations?.length <= 0) throw Error('Limit exceeded');
 
     await this.saveIfNotExists(
       { user: user._id },
