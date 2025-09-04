@@ -39,7 +39,7 @@ export class Message {
   content: string;
 
   @Prop({ required: false })
-  media: string[]
+  media: string[];
 
   @Prop({ required: true, enum: MessageStatus })
   messageStatus: MessageStatus;
@@ -52,6 +52,9 @@ export class Message {
 
   @Prop({ type: Object, required: false })
   repliedMessage: RepliedMessage;
+
+  @Prop({ required: false })
+  tick?: boolean;
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);

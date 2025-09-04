@@ -26,6 +26,7 @@ import {
   InitializeChatDto,
   seenMessageDto,
   SendMessageDto,
+  tickNoteDto,
 } from './chat.validator';
 import { ConversationType } from 'src/conversations/entities/conversation.entity';
 import { UserDocument } from 'src/users/entities/user.entity';
@@ -48,7 +49,7 @@ export class ChatService {
     private readonly ConversationParticipantService: ConversationParticipantService,
     @Inject() private readonly UsersService: UsersService,
     @Inject() private readonly MinioService: MinioService,
-  ) { }
+  ) {}
 
   addToStore(clientId, userId) {
     this.SocketStore.addTemp(userId, clientId);
@@ -174,17 +175,19 @@ export class ChatService {
     const { conversationId, message, replyMessageId, media } = data;
 
     const mediaUrls = await Promise.all(
-      media?.map(x => this.MinioService.getPresignedUrl(x)) ?? []
-    )
+      media?.map((x) => this.MinioService.getPresignedUrl(x)) ?? [],
+    );
 
+    const { conversation, participants } =
+      await this.validateUserPartOfConversation(userId, conversationId);
 
-
-    const { conversation, participants, replyMessage } =
-      await this.validateUserPartOfConversation(
-        userId,
-        conversationId,
+    let replyMessage: NonLogMessageDocument | undefined;
+    if (replyMessageId)
+      replyMessage = await this.validateMessagePartOfConversation(
         replyMessageId,
+        conversationId,
       );
+
     const messageInfo = await this.createMessage(
       userId,
       conversation,
@@ -194,12 +197,13 @@ export class ChatService {
       replyMessage,
     );
 
-    messageInfo.media = mediaUrls
+    messageInfo.media = mediaUrls;
     if (replyMessage?.media?.length) {
       const replyMediaUrl = await Promise.all(
-        replyMessage?.media?.map(x => this.MinioService.getPresignedUrl(x)) ?? []
-      )
-      replyMessage.media = replyMediaUrl!
+        replyMessage?.media?.map((x) => this.MinioService.getPresignedUrl(x)) ??
+          [],
+      );
+      replyMessage.media = replyMediaUrl!;
     }
 
     await this.emitMessage(
@@ -253,6 +257,18 @@ export class ChatService {
       participants,
       replyMessage,
     };
+  }
+
+  async validateMessagePartOfConversation(
+    messageId: string,
+    conversationId: string,
+  ) {
+    const message = await this.MessageService.getWithSender(messageId);
+    if (!message || !message.conversation?.equals(conversationId))
+      throw new Error('Invalid message');
+    if (message.messageType === MessageTypes.LOG)
+      throw new Error('Invalid message');
+    return message as NonLogMessageDocument;
   }
 
   async createMessage(
@@ -348,7 +364,9 @@ export class ChatService {
       ),
       ...(repliedMessage && {
         repliedMessage: {
-          _id: repliedMessage._id as unknown as string, content: repliedMessage.content, media: repliedMessage.media,
+          _id: repliedMessage._id as unknown as string,
+          content: repliedMessage.content,
+          media: repliedMessage.media,
           messageType: repliedMessage.messageType,
           repliedBy: userId,
           repliedTo: repliedMessage.sender.userId,
@@ -496,5 +514,28 @@ export class ChatService {
       event: SocketEvents.CONVERSATION_INFO,
       data: { conversationId: conversation },
     };
+  }
+
+  async toggleTickNote(data: tickNoteDto) {
+    const { messageId, conversationId, userId } = data;
+
+    const userInfo = (await this.UsersService.findWhere({ userId }))[0];
+    if (!userInfo) throw new Error('Invalid User');
+
+    const { conversation } = await this.validateUserPartOfConversation(
+      userId,
+      conversationId,
+    );
+    if (conversation.conversationType !== ConversationType.NOTE)
+      throw new Error('Invalid conversation');
+
+    const message = await this.validateMessagePartOfConversation(
+      messageId,
+      conversationId,
+    );
+
+    return await this.MessageService.update(messageId, {
+      tick: !message.tick,
+    });
   }
 }

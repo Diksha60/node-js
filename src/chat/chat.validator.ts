@@ -24,14 +24,13 @@ export const createConversationSchema = z
   .required();
 export type CreateConversationDto = z.infer<typeof createConversationSchema>;
 
-export const sendMessageSchema = z
-  .object({
-    conversationId: isValidObjectId(),
-    message: z.string(),
-    media: z.array(z.string()).optional(),
-    urls: z.array(z.string()).optional(),
-    replyMessageId: isValidObjectId().optional()
-  })
+export const sendMessageSchema = z.object({
+  conversationId: isValidObjectId(),
+  message: z.string(),
+  media: z.array(z.string()).optional(),
+  urls: z.array(z.string()).optional(),
+  replyMessageId: isValidObjectId().optional(),
+});
 export type SendMessageDto = z.infer<typeof sendMessageSchema>;
 
 export const seenMessageSchema = z.object({
@@ -61,5 +60,13 @@ export const renameConversationSchema = z.object({
   name: z.string().min(1, 'Conversation name cannot be left empty'),
   conversationId: isValidObjectId(),
 });
-
 export type renameConversationDto = z.infer<typeof renameConversationSchema>;
+
+export const tickNoteBodySchema = z.object({
+  conversationId: isValidObjectId(),
+  userId: z.string(),
+});
+export const tickNoteParamSchema = isValidObjectId();
+export type tickNoteParamDto = z.infer<typeof tickNoteParamSchema>;
+export type tickNoteBodyDto = z.infer<typeof tickNoteBodySchema>;
+export type tickNoteDto = { messageId: tickNoteParamDto } & tickNoteBodyDto;
